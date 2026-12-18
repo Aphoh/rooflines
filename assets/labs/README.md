@@ -23,9 +23,15 @@ high-DPI canvas rendering, and `currentColor` is resolved to the app's dark ink.
 | stepfun.svg | stepfun-color.svg |
 | qwen.svg | qwen-color.svg |
 | meta.svg | meta-color.svg |
+| nvidia.svg | nvidia-color.svg |
+| cohere.svg | cohere-color.svg |
 
 `thinkingmachines.png` is Thinking Machines Lab's 180px official app icon from
 <https://thinkingmachines.ai/images/apple-touch-icon.png>, used unchanged.
 The lab identifies itself with this square mark, not an invented initial badge.
+
+`reflection.webp` and `openbmb.webp` are the official square avatars from the
+[Reflection](https://huggingface.co/reflection) and [OpenBMB](https://huggingface.co/openbmb)
+Hugging Face organization profiles.
 
 Brand names and logos remain the property of their respective owners.
