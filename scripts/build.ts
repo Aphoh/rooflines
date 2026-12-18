@@ -148,6 +148,7 @@ async function buildIndex(postsHtml: string): Promise<void> {
 
 await Bun.$`rm -rf ${DIST_DIR}`;
 await Bun.$`mkdir -p ${DIST_DIR}/posts ${DIST_DIR}/assets ${DIST_DIR}/data`;
+await Bun.$`cp -R assets/labs ${DIST_DIR}/assets/labs`;
 
 await Bun.$`bun scripts/build-data.ts`;
 await buildApp();

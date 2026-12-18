@@ -5,6 +5,6 @@ repos:
         name: Build static site
         entry: bun run build
         language: system
-        files: '^(index\.html|src/.*\.ts|scripts/.*\.ts|data/.*\.json|posts/.*\.typ|package\.json|tsconfig\.json)$'
+        files: '^(index\.html|src/.*\.ts|scripts/.*\.ts|assets/labs/.*|data/.*\.json|posts/.*\.typ|package\.json|tsconfig\.json)$'
         pass_filenames: false
         stages: [pre-commit]
