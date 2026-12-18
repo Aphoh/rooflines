@@ -29,9 +29,9 @@ Chart.defaults.plugins.tooltip.backgroundColor = "#202e2b";
 Chart.defaults.plugins.tooltip.padding = 12;
 Chart.defaults.plugins.tooltip.cornerRadius = 6;
 
-const CHART_VIEWS = ["footprint", "benchmark", "cost"] as const;
+const CHART_VIEWS = ["benchmark", "footprint", "cost"] as const;
 type ChartView = typeof CHART_VIEWS[number];
-let activeView: ChartView = "footprint";
+let activeView: ChartView = CHART_VIEWS[0];
 let showPointLabels = true;
 
 const HEATMAP_SEQ_LENS = [1024, 4096, 16384, 32768, 65536, 100000, 131072];
