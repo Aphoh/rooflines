@@ -444,7 +444,7 @@ function renderBarChart(modelData: ViewModel[]): void {
       scales: {
         x: {
           type: logScale ? "logarithmic" : "linear",
-          min: logScale ? 1 : 0,
+          min: logScale ? undefined : 0,
           position: "top",
           title: { display: true, text: `Bytes / token · ${logScale ? "logarithmic" : "linear"} scale` },
           ticks: { maxTicksLimit: 5, minRotation: 0, maxRotation: 0, autoSkipPadding: 20, callback: compactTick },
