@@ -1091,6 +1091,7 @@
     "configSource": "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/main/config.json",
     "architecture": {
       "weight_dtype": "mxfp4",
+      "kv_dtype": "fp4",
       "checkpoint_weight_bytes": 250103411200,
       "attention_weight_dtype": "fp8",
       "architectures": [

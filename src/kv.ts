@@ -323,15 +323,18 @@ function calculateMiniMaxM3KVCache(config: ModelArchitecture): KvCacheResult {
   // sparse_num_index_heads is the number of index query heads. SGLang stores
   // one shared index K head, plus an optional index V head, per sparse layer.
   const indexElementsPerToken = indexDim * (indexKOnlyLayers + 2 * indexKVLayers);
+  const fp4BytesPerElement = config.kv_dtype === "fp4"
+    ? BYTES_PER_DTYPE.fp4 + BYTES_PER_DTYPE.fp8 / 16 // NVFP4 stores one FP8 scale per 16 values.
+    : BYTES_PER_DTYPE.fp4;
   const mainCacheBytesPerToken = {
     bf16: mainElementsPerToken * BYTES_PER_DTYPE.bf16,
     fp8: mainElementsPerToken * BYTES_PER_DTYPE.fp8,
-    fp4: mainElementsPerToken * BYTES_PER_DTYPE.fp4,
+    fp4: mainElementsPerToken * fp4BytesPerElement,
   };
   const indexCacheBytesPerToken = {
     bf16: indexElementsPerToken * BYTES_PER_DTYPE.bf16,
     fp8: indexElementsPerToken * BYTES_PER_DTYPE.fp8,
-    fp4: indexElementsPerToken * BYTES_PER_DTYPE.fp4,
+    fp4: indexElementsPerToken * fp4BytesPerElement,
   };
 
   return {

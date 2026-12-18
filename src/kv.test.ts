@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import manualModels from "../data/models.manual.json";
 import { BYTES_PER_DTYPE, calculateKVCache, estimateAttentionParamsB, getCapacity, getKVCacheAtSeqLen } from "./kv";
 import type { ModelArchitecture } from "./types";
 
@@ -232,6 +233,20 @@ describe("KV cache math", () => {
     expect(result.bf16).toBe(137472);
     expect(result.fp8).toBe(68736);
     expect(getKVCacheAtSeqLen(result, 131072, "bf16")).toBe(18018729984);
+  });
+
+  test("uses native NVFP4 for MiniMax M3.1 Flash attention and index keys", () => {
+    const model = manualModels.find(({ name }) => name === "MiniMax-M3.1-Flash");
+    if (!model) throw new Error("Missing MiniMax-M3.1-Flash model");
+    const result = calculateKVCache(model.architecture as ModelArchitecture);
+
+    expect(result.nativeKvDtype).toBe("fp4");
+    expect(result.miniMaxM3).toMatchObject({
+      mainCacheBytesPerToken: { fp4: 34560 },
+      indexCacheBytesPerToken: { fp4: 4320 },
+    });
+    expect(result[result.nativeKvDtype]).toBe(38880);
+    expect(getKVCacheAtSeqLen(result, 131072, result.nativeKvDtype)).toBe(5096079360);
   });
 
   test("calculates Gemma 4 mixed full and sliding attention cache bytes", () => {
