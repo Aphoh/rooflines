@@ -1,5 +1,5 @@
-export type KvDtype = "bf16" | "fp8";
-export type WeightDtype = "fp16" | "fp8" | "nvfp4";
+export type KvDtype = "bf16" | "fp8" | "fp4";
+export type WeightDtype = "fp16" | "bf16" | "fp8" | "nvfp4" | "mxfp4";
 export type LayerType = "full_attention" | "sliding_attention" | "linear_attention" | "mlp";
 
 export interface LayerPattern {
@@ -9,14 +9,14 @@ export interface LayerPattern {
 }
 
 export interface CacheSegment {
-  bytesPerState: Record<KvDtype, number>;
+  bytesPerState: Record<"bf16" | "fp8", number> & { fp4?: number };
   tokensPerState?: number;
   window?: number;
 }
 
 export interface CacheProfile {
   segments: CacheSegment[];
-  fixedBytes?: Record<KvDtype, number>;
+  fixedBytes?: Record<"bf16" | "fp8", number> & { fp4?: number };
 }
 
 export interface ModelArchitecture {
@@ -43,8 +43,13 @@ export interface ModelArchitecture {
   hybrid_layer_pattern?: number[];
   hybrid_override_pattern?: string;
   kv_lora_rank?: number;
+  q_lora_rank?: number;
+  o_lora_rank?: number;
+  o_groups?: number;
+  qk_nope_head_dim?: number;
   qk_rope_head_dim?: number;
-  /** Physical dtype used for MLA KV pages when it differs from the UI scenario. */
+  kv_dtype?: "fp8" | "fp4";
+  /** Physical dtype used for MLA KV pages when it differs from the nominal precision. */
   mla_kv_dtype?: KvDtype;
   sliding_window_size?: number;
   swa_head_dim?: number;
@@ -82,6 +87,9 @@ export interface ModelArchitecture {
   };
   total_params_b?: number;
   active_params_b?: number;
+  weight_dtype?: WeightDtype;
+  attention_weight_dtype?: WeightDtype;
+  checkpoint_weight_bytes?: number;
   fixed_weight_storage?: { params_b: number; bytes: number };
   cache_profile?: CacheProfile;
 }
@@ -128,9 +136,8 @@ export interface ModelsDataset {
   defaults: {
     seqLen: number;
     gpuMemoryGB: number;
+    cpuMemoryGBPerGpu: number;
     numGpus: number;
-    kvDtype: KvDtype;
-    weightDtype: WeightDtype;
     memoryUtilization: number;
   };
   artificialAnalysis: {
@@ -147,6 +154,8 @@ export interface ModelsDataset {
 export interface KvCacheResult {
   bf16: number;
   fp8: number;
+  fp4: number;
+  nativeKvDtype: "fp8" | "fp4";
   useMLA: boolean;
   slidingWindow: number | null;
   numLayers: number;
@@ -190,19 +199,23 @@ export interface KvCacheResult {
 export interface CapacityScenario {
   seqLen: number;
   gpuMemoryGB: number;
+  cpuMemoryGBPerGpu: number;
   numGpus: number;
-  kvDtype: KvDtype;
-  weightDtype: WeightDtype;
+  attentionDpSize?: number;
   memoryUtilization: number;
 }
 
 export interface CapacityResult {
   maxRequests: number;
+  maxSessionsG1: number;
+  maxSessionsG1G2: number;
   gpuMemoryBytes: number;
   usableGpuMemoryBytes: number;
   weightBytesTotal: number;
   weightBytesPerGpu: number;
+  attentionWeightBytesPerGpu: number;
   kvBytesPerRequestTotal: number;
   kvBytesPerRequestPerGpu: number;
   availableBytesPerGpu: number;
+  g2AvailableBytesPerGpu: number;
 }

@@ -7,10 +7,11 @@ The app is built from TypeScript and generated JSON. It can optionally pull Arti
 ## Features
 
 - KV-cache memory comparisons across manually curated LLM architectures
-- BF16 and FP8 KV-cache calculations
+- FP8 or native FP4 KV-cache capacity, with BF16 reference calculations
 - MLA, sliding-window, hybrid sliding, and hybrid linear-attention support
-- Max concurrent request estimates with weights and KV/state perfectly sharded across selected GPUs
-- Intelligence vs max request scatter plot using cached Artificial Analysis data
+- B200, B300, GB200, GB300, and VR200 hardware presets, with configurable attention DP
+- Session capacity in GPU HBM (G1) and host DRAM (G2), after accounting for checkpoint weights in HBM
+- Intelligence vs G1/G2 session capacity scatter plot using cached Artificial Analysis data
 - Typst-backed posts compiled into static HTML under `dist/posts/`
 
 ## Build

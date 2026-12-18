@@ -23,7 +23,15 @@
     @media(max-width:760px){.topbar{height:65px;padding:0 18px}.brand{font-size:20px}.brand small{display:none}.nav{gap:15px}.nav a{font-size:10px}.nav a:first-child{display:none}.workspace{display:block}.sidebar{border-right:0;border-bottom:1px solid var(--line);padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.side-title{grid-column:1/-1;margin-bottom:17px}.control{margin-bottom:14px}.control-divider{display:none}.scenario-note{grid-column:1/-1;font-size:10px;margin:0}.scenario-note a{margin:0 0 0 5px}.scenario-note br{display:none}main{padding:25px 16px}.intro h1{font-size:30px}.intro p{font-size:11px}.stats{margin-bottom:18px}.stat{padding:12px}.stat-value{font-size:23px}.stat-label,.stat-foot{font-size:9px}.stat-value small{display:block;font-size:9px}.tabs{padding:0 16px;gap:23px}.tab{font-size:11px}.filters{padding:14px 16px;gap:8px}.search-wrap{max-width:none;min-width:150px}.filters select{width:145px}.result-count{width:100%}.chart-panel{padding:18px 12px 13px}.panel-heading{padding:0 4px}.panel-heading h2{font-size:14px}.legend{padding:0 4px;font-size:9px}.chart-container-tall{height:380px}.chart-caption{font-size:9px;flex-wrap:wrap}.methodology{grid-template-columns:1fr;gap:20px}.section-heading span{display:none}.detail-content{padding:0 10px 15px}.footer{font-size:9px}.check{font-size:10px}}
     th:first-child,td:first-child{width:190px;max-width:190px;white-space:normal;overflow-wrap:anywhere}
     @media(max-width:760px){th:first-child,td:first-child{min-width:125px;width:125px;max-width:125px}}
-    .model-key{list-style:none;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:7px 16px;font-size:10px;color:var(--muted)}.model-key li{display:flex;align-items:baseline;gap:7px;overflow-wrap:anywhere}.key-index{display:inline-block;flex-shrink:0;min-width:20px;font-weight:700;text-align:center;background:var(--paper);border-radius:3px}.model-key:empty{display:none}
+    .model-key{list-style:none;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:7px 16px;font-size:10px;color:var(--muted)}.model-key li{overflow-wrap:anywhere}.model-key li span{margin-left:7px}.model-key:empty{display:none}
+    .hardware-rail{padding:30px 18px;border-left:1px solid var(--line);background:#fafbf8}
+    .hardware-rail h2{font-size:13px;margin:0 0 12px}
+    .hardware-presets{display:grid;gap:6px}
+    .hardware-rail .preset-btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:7px 9px}
+    .hardware-rail .preset-btn strong{font-size:12px;color:var(--ink)}
+    @media(min-width:1101px){.workspace{grid-template-columns:258px minmax(0,1fr) 210px}}
+    @media(max-width:1100px){.hardware-rail{grid-column:2;grid-row:1;padding:16px 24px;border-left:0;border-bottom:1px solid var(--line)}.hardware-presets{grid-template-columns:repeat(auto-fit,minmax(108px,1fr))}.sidebar{grid-column:1;grid-row:1/span 2}main{grid-column:2;grid-row:2}}
+    @media(max-width:760px){.workspace{display:flex;flex-direction:column}.hardware-rail{order:-1;padding:16px 18px}}
     @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
   </style>
 </head>
@@ -39,14 +47,14 @@
   <div class="workspace">
     <aside class="sidebar" aria-label="Serving scenario">
       <div class="side-title"><h2>Your serving scenario</h2><button type="button" class="text-btn" id="reset-scenario">Reset</button></div>
-      <div class="control"><label for="num-gpus">Sharded GPUs <span class="unit">count</span></label><select id="num-gpus"><option>1</option><option>2</option><option>4</option><option selected>8</option><option>16</option><option>32</option><option>64</option></select></div>
-      <div class="control"><label for="batch-gpu-memory">Memory per GPU <span id="batch-gpu-memory-value" class="unit">192 GB</span></label><input type="range" id="batch-gpu-memory" min="1" max="280" value="192"><div class="preset-row"><button type="button" class="preset-btn" data-gpu-memory="80">80 GB</button><button type="button" class="preset-btn" data-gpu-memory="192">192 GB</button><button type="button" class="preset-btn" data-gpu-memory="280">280 GB</button></div></div>
+      <div class="control"><label for="num-gpus">GPUs <span class="unit">count</span></label><select id="num-gpus"><option>1</option><option>2</option><option>4</option><option selected>8</option><option>16</option><option>32</option><option>64</option><option>72</option></select></div>
+      <div class="control"><label for="attention-dp-size">Attention DP <span id="attention-dp-size-value" class="unit">DP = 8 · TP = 1</span></label><input type="range" id="attention-dp-size" min="0" max="3" value="3" aria-valuetext="DP = 8 · TP = 1"></div>
+      <div class="control"><label for="batch-gpu-memory">G1 · HBM per GPU <span id="batch-gpu-memory-value" class="unit">180 GB</span></label><input type="range" id="batch-gpu-memory" min="1" max="288" value="180"><div class="preset-row"><button type="button" class="preset-btn" data-gpu-memory="80">80 GB</button><button type="button" class="preset-btn" data-gpu-memory="192">192 GB</button><button type="button" class="preset-btn" data-gpu-memory="288">288 GB</button></div></div>
+      <div class="control"><label for="cpu-memory">G2 · Host DRAM per GPU <span class="unit">GB</span></label><input type="number" id="cpu-memory" min="0" step="1" value="256"></div>
       <hr class="control-divider">
       <div class="control"><label for="benchmark-seq-len">Context length <span class="unit">tokens</span></label><input type="number" id="benchmark-seq-len" min="1" max="10000000" step="1" value="131072"><span id="benchmark-seq-len-value" hidden>131,072</span><div class="preset-row"><button type="button" class="preset-btn" data-benchmark-seq-len="32768">32K</button><button type="button" class="preset-btn" data-benchmark-seq-len="100000">100K</button><button type="button" class="preset-btn" data-benchmark-seq-len="131072">128K</button></div></div>
-      <div class="control"><label for="dtype">KV-cache precision</label><select id="dtype"><option value="bf16">BF16 · 2 bytes</option><option value="fp8" selected>FP8 · 1 byte</option></select></div>
-      <div class="control"><label for="weight-dtype">Weight precision</label><select id="weight-dtype"><option value="fp16">FP16 · 2 bytes / param</option><option value="fp8">FP8 · 1 byte / param</option><option value="nvfp4" selected>NVFP4 · ~0.56 bytes / param</option></select></div>
       <hr class="control-divider">
-      <p class="scenario-note"><strong>A memory ceiling, not a speed test.</strong><br> One model replica, perfectly sharded. <span id="utilization-label">90%</span> of GPU memory available.<br><a href="#methodology">Understand the assumptions ↗</a></p>
+      <p class="scenario-note"><strong>A memory ceiling, not a speed test.</strong><br> One model replica. <span id="utilization-label">90%</span> of G1 and G2 memory available.<br><a href="#methodology">Understand the assumptions ↗</a></p>
     </aside>
     <main id="main" tabindex="-1">
       <section class="intro">
@@ -55,8 +63,8 @@
       </section>
       <section class="stats" aria-label="Scenario summary">
         <div class="stat"><span class="stat-label">Models in view</span><strong class="stat-value" id="model-count">—</strong><span class="stat-foot" id="model-count-note">Loading model data</span></div>
-        <div class="stat"><span class="stat-label">Models that fit</span><strong class="stat-value" id="fit-count">—</strong><span class="stat-foot">At your selected context</span></div>
-        <div class="stat"><span class="stat-label">Total GPU memory</span><strong class="stat-value" id="total-memory">—</strong><span class="stat-foot" id="memory-note">Across your sharded replica</span></div>
+        <div class="stat"><span class="stat-label">Models with session capacity</span><strong class="stat-value" id="fit-count">—</strong><span class="stat-foot">In G1/G2 at your selected context</span></div>
+        <div class="stat"><span class="stat-label">Total G1 memory</span><strong class="stat-value" id="total-memory">—</strong><span class="stat-foot" id="memory-note">Across the selected GPUs</span></div>
       </section>
       <section class="analysis" aria-label="Model comparison">
         <div class="tabs" role="tablist" aria-label="Chart view">
@@ -72,42 +80,52 @@
         </div>
         <div class="empty-state" id="no-results" hidden>No models match these filters. Try another name or architecture.</div>
         <div class="chart-panel" id="panel-footprint" role="tabpanel" aria-labelledby="tab-footprint">
-          <div class="panel-heading"><div><h2>Less cache. More headroom.</h2><p>Effective KV-cache bytes per token at 100K context. Lower is smaller.</p></div><div class="chart-actions"><label class="check"><input type="checkbox" id="log-scale" checked>Log scale</label><button type="button" class="download-btn" data-download-canvas="barChart" data-download-filename="kv-footprint" data-download-title="Effective KV-cache bytes per token at 100K">Export PNG ↗</button></div></div>
+          <div class="panel-heading"><div><h2>Less cache. More headroom.</h2><p>Effective KV-cache bytes per token at 100K context. Lower is smaller.</p></div><div class="chart-actions"><label class="check"><input type="checkbox" id="log-scale">Log scale</label><button type="button" class="download-btn" data-download-canvas="barChart" data-download-filename="kv-footprint" data-download-title="Effective KV-cache bytes per token at 100K">Export PNG ↗</button></div></div>
           <div class="legend" aria-label="Attention architecture colors"><span><i class="dot mla"></i>MLA / DSV4</span><span><i class="dot hybrid"></i>Hybrid linear</span><span><i class="dot swa"></i>Sliding window</span><span><i class="dot msa"></i>MSA</span><span><i class="dot"></i>MHA</span></div>
           <div class="chart-container"><canvas id="barChart" role="img" aria-label="Models ranked by effective KV-cache bytes per token. Exact values are in the model details table below."></canvas></div>
-          <div class="chart-caption"><span>Includes fixed recurrent state and bounded sliding caches.</span><span id="footprint-caption">FP8 KV cache · 100K reference context</span></div>
+          <div class="chart-caption"><span>Includes fixed recurrent state and bounded sliding caches.</span><span id="footprint-caption">FP8 or native FP4 KV · 100K reference context</span></div>
         </div>
         <div class="chart-panel" id="panel-benchmark" role="tabpanel" aria-labelledby="tab-benchmark" hidden>
-          <div class="panel-heading"><div><h2>Intelligence meets memory capacity.</h2><p>Higher intelligence, more concurrent requests. Explore the trade-off.</p></div><div class="chart-actions"><label class="check"><input type="checkbox" class="point-label-toggle" checked>Point numbers</label><button type="button" class="download-btn" data-download-canvas="benchmarkChart" data-download-filename="intelligence-vs-capacity" data-download-title="Intelligence vs maximum concurrent requests">Export PNG ↗</button></div></div>
+          <div class="panel-heading"><div><h2>Intelligence meets memory capacity.</h2><p>Compare intelligence with the number of sessions G1 and G2 can store.</p></div><div class="chart-actions"><label class="check"><input type="checkbox" class="point-label-toggle" checked>Model labels</label><button type="button" class="download-btn" data-download-canvas="benchmarkChart" data-download-filename="intelligence-vs-capacity" data-download-title="Intelligence vs maximum sessions stored in G1/G2">Export PNG ↗</button></div></div>
           <p id="benchmark-status" class="status" role="status"></p>
           <div id="benchmark-empty" class="empty-state" hidden></div>
-          <div class="chart-container-tall" id="benchmark-chart-wrap"><canvas id="benchmarkChart" role="img" aria-label="Artificial Analysis intelligence index versus maximum concurrent requests. Values are available in the data tables below."></canvas></div>
-          <ol class="model-key" id="benchmark-model-key" aria-label="Intelligence chart model key"></ol>
-          <div class="chart-caption"><span>Point numbers match the model key. Hover or tap for details. Zero-capacity models are excluded.</span><span>Capacity ≠ throughput</span></div>
+          <div class="chart-container-tall" id="benchmark-chart-wrap"><canvas id="benchmarkChart" role="img" aria-label="Artificial Analysis intelligence index versus maximum sessions stored in G1/G2. Values are available in the data tables below."></canvas></div>
+          <ul class="model-key" id="benchmark-model-key" aria-label="Intelligence chart model key"></ul>
+          <div class="chart-caption"><span>The model key lists all plotted models. Hover or tap for details. Zero-capacity models are excluded.</span><span>Capacity ≠ throughput</span></div>
         </div>
         <div class="chart-panel" id="panel-size" role="tabpanel" aria-labelledby="tab-size" hidden>
-          <div class="panel-heading"><div><h2>Parameters don’t tell the whole story.</h2><p>Model size versus effective KV-cache bytes per token at 100K context.</p></div><label class="check"><input type="checkbox" class="point-label-toggle" checked>Point numbers</label></div>
+          <div class="panel-heading"><div><h2>Parameters don’t tell the whole story.</h2><p>Model size versus effective KV-cache bytes per token at 100K context.</p></div><label class="check"><input type="checkbox" class="point-label-toggle" checked>Model labels</label></div>
           <div class="scatter-row">
             <div class="scatter-col"><h3>Active parameters<button type="button" class="download-btn" data-download-canvas="scatterChartActive" data-download-filename="active-params-vs-kv" data-download-title="Active parameters vs KV-cache bytes per token at 100K">PNG ↗</button></h3><div class="chart-container-half"><canvas id="scatterChartActive" role="img" aria-label="Active parameter count versus KV-cache bytes per token"></canvas></div></div>
             <div class="scatter-col"><h3>Total parameters<button type="button" class="download-btn" data-download-canvas="scatterChartTotal" data-download-filename="total-params-vs-kv" data-download-title="Total parameters vs KV-cache bytes per token at 100K">PNG ↗</button></h3><div class="chart-container-half"><canvas id="scatterChartTotal" role="img" aria-label="Total parameter count versus KV-cache bytes per token"></canvas></div></div>
           </div>
-          <ol class="model-key" id="size-model-key" aria-label="Model-size charts model key"></ol>
-          <div class="chart-caption"><span>Both axes use logarithmic scales. Point numbers match the model key.</span><span>Colors indicate attention architecture</span></div>
+          <ul class="model-key" id="size-model-key" aria-label="Model-size charts model key"></ul>
+          <div class="chart-caption"><span>Both axes use logarithmic scales. The model key lists all plotted models.</span><span>Colors indicate attention architecture</span></div>
         </div>
       </section>
       <section class="data-section" aria-labelledby="data-heading">
         <div class="section-heading"><h2 id="data-heading">Behind the charts</h2><span>Inspect the numbers. Compare across context lengths.</span></div>
-        <details class="data-card"><summary>KV-cache memory per request</summary><div class="detail-content"><p>Request KV/state before sharding, at the selected KV precision. Select a column to sort. Scroll horizontally for more contexts.</p><div class="table-scroll" tabindex="0" role="region" aria-label="KV-cache memory comparison"><div id="kvHeatmap"></div></div></div></details>
-        <details class="data-card"><summary>Maximum concurrent requests</summary><div class="detail-content"><p>Uses your hardware and precision settings. A dash means no request fits or the context exceeds the model’s limit.</p><div class="table-scroll" tabindex="0" role="region" aria-label="Concurrent request comparison"><div id="batchHeatmap"></div></div></div></details>
-        <details class="data-card"><summary>Model architecture & benchmark data</summary><div class="detail-content"><p>Memory units use powers of 1024. F = full attention, S = sliding or sparse, L = linear, C = compressed. * Sliding cache is bounded. Dash = unavailable.</p><div class="table-wrap" tabindex="0" role="region" aria-label="Model architecture and benchmark data"><table class="model-details-table"><thead><tr><th scope="col">Model</th><th scope="col">Type</th><th scope="col">Layers</th><th scope="col">KV heads</th><th scope="col">Head dim</th><th scope="col">100K BF16 B/tok</th><th scope="col">100K FP8 B/tok</th><th scope="col">128K BF16</th><th scope="col">128K FP8</th><th scope="col">AA intel</th><th scope="col">Tok/s</th><th scope="col" title="Time to first token">TTFT (s)</th><th scope="col">$/1M</th></tr></thead><tbody id="model-tbody"></tbody></table></div></div></details>
+        <details class="data-card"><summary>KV-cache memory per session</summary><div class="detail-content"><p>Session KV/state before sharding, using FP8 or the model’s native FP4. Select a column to sort. Scroll horizontally for more contexts.</p><div class="table-scroll" tabindex="0" role="region" aria-label="KV-cache memory comparison"><div id="kvHeatmap"></div></div></div></details>
+        <details class="data-card"><summary>Max sessions stored in G1/G2</summary><div class="detail-content"><p>Uses your hardware and attention DP settings. A dash means no session fits or the context exceeds the model’s limit.</p><div class="table-scroll" tabindex="0" role="region" aria-label="G1/G2 session capacity comparison"><div id="batchHeatmap"></div></div></div></details>
+        <details class="data-card"><summary>Model architecture & benchmark data</summary><div class="detail-content"><p>Memory units use powers of 1024. F = full attention, S = sliding or sparse, L = linear, C = compressed. * Sliding cache is bounded. Dash = unavailable.</p><div class="table-wrap" tabindex="0" role="region" aria-label="Model architecture and benchmark data"><table class="model-details-table"><thead><tr><th scope="col">Model</th><th scope="col">Type</th><th scope="col">Layers</th><th scope="col">KV heads</th><th scope="col">Head dim</th><th scope="col">100K BF16 B/tok</th><th scope="col">100K native KV B/tok</th><th scope="col">128K BF16</th><th scope="col">128K native KV</th><th scope="col">AA intel</th><th scope="col">Tok/s</th><th scope="col" title="Time to first token">TTFT (s)</th><th scope="col">$/1M</th></tr></thead><tbody id="model-tbody"></tbody></table></div></div></details>
       </section>
       <section class="methodology" id="methodology">
-        <div><h2>A roofline, not a promise.</h2><p>These are theoretical memory limits for one model replica with weights and KV/state perfectly sharded across GPUs. The model reserves a fraction of GPU memory; it does not estimate compute, communication, allocator overhead, or measured throughput.</p><p><code>max requests = floor((usable memory − weights / N) / (request KV+state / N))</code></p><p>The footprint chart uses a fixed 100K reference to compare architectures fairly. Your selected context changes capacity, not that reference. Context limits are enforced for capacity estimates.</p></div>
+        <div><h2>A roofline, not a promise.</h2><p>G1 is GPU HBM; G2 is host DRAM. Checkpoint weights must fit in G1. Sessions use FP8 KV cache by default or native FP4 when supported, with each session’s KV/state spread only across the GPUs in its attention DP group.</p><p>Non-attention weights are sharded across all GPUs. Attention weights are not sharded: each GPU holds a complete copy, regardless of attention DP or TP.</p><p><code>max sessions = DP × floor((usable G1 − weights + usable G2) / KV per session)</code>, using memory and weights per DP group.</p><p>This is a storage ceiling, not a throughput estimate. Capacity enforces model context limits; the footprint chart uses a fixed 100K reference.</p></div>
         <div class="notes"><h2>Further reading</h2><!-- POSTS_LIST --></div>
       </section>
       <div class="data-status-wrap"><p id="data-status" class="status" role="status">Loading generated model data…</p><p id="aa-attribution" class="status"></p></div>
       <footer class="footer"><span>rooflines <span aria-hidden="true">/</span> By <a href="https://github.com/Aphoh">Will Arnold</a></span><a href="https://github.com/Aphoh/rooflines">Inspect the source ↗</a></footer>
     </main>
+    <aside class="hardware-rail" aria-label="Hardware selector">
+      <h2>Hardware presets</h2>
+      <div class="hardware-presets">
+        <button type="button" class="preset-btn" data-hardware="B200" aria-pressed="true"><strong>B200</strong><span>8 GPUs · 180 GB G1</span><span>256 GB G2 per GPU</span></button>
+        <button type="button" class="preset-btn" data-hardware="B300" aria-pressed="false"><strong>B300</strong><span>8 GPUs · 288 GB G1</span><span>256 GB G2 per GPU</span></button>
+        <button type="button" class="preset-btn" data-hardware="GB200" aria-pressed="false"><strong>GB200</strong><span>72 GPUs · 192 GB G1</span><span>240 GB G2 per GPU</span></button>
+        <button type="button" class="preset-btn" data-hardware="GB300" aria-pressed="false"><strong>GB300</strong><span>72 GPUs · 288 GB G1</span><span>240 GB G2 per GPU</span></button>
+        <button type="button" class="preset-btn" data-hardware="VR200" aria-pressed="false"><strong>VR200</strong><span>72 GPUs · 288 GB G1</span><span>750 GB G2 per GPU</span></button>
+      </div>
+    </aside>
   </div>
   <script type="module" src="assets/app.js"></script>
 </body>

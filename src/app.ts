@@ -11,10 +11,8 @@ import type {
   ArtificialAnalysisBenchmark,
   CapacityScenario,
   KvCacheResult,
-  KvDtype,
   ModelsDataset,
   NormalizedModel,
-  WeightDtype,
 } from "./types";
 
 interface ViewModel extends NormalizedModel {
@@ -37,6 +35,14 @@ let showPointLabels = true;
 const HEATMAP_SEQ_LENS = [1024, 4096, 16384, 32768, 65536, 100000, 131072];
 const HEATMAP_SEQ_LABELS = ["1K", "4K", "16K", "32K", "64K", "100K", "128K"];
 const BYTES_PER_TOKEN_REFERENCE_SEQ_LEN = 100000;
+const HARDWARE_PRESETS = {
+  B200: { numGpus: 8, gpuMemoryGB: 180, cpuMemoryGBPerGpu: 256 },
+  B300: { numGpus: 8, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 256 },
+  GB200: { numGpus: 72, gpuMemoryGB: 192, cpuMemoryGBPerGpu: 240 },
+  GB300: { numGpus: 72, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 240 },
+  VR200: { numGpus: 72, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 750 },
+} as const satisfies Record<string, Pick<CapacityScenario, "numGpus" | "gpuMemoryGB" | "cpuMemoryGBPerGpu">>;
+let attentionDpOptions = [1, 2, 4, 8];
 
 let dataset: ModelsDataset | null = null;
 let viewModels: ViewModel[] = [];
@@ -61,8 +67,8 @@ function getSelectValue<T extends string>(id: string): T {
 function getNumericInput(id: string): number {
   const input = getEl<HTMLInputElement>(id);
   const value = Number(input.value);
-  const min = Number(input.min) || 1;
-  const max = Number(input.max) || Number.MAX_SAFE_INTEGER;
+  const min = input.min === "" ? 1 : Number(input.min);
+  const max = input.max === "" ? Number.MAX_SAFE_INTEGER : Number(input.max);
   return Math.floor(Math.min(max, Math.max(min, Number.isFinite(value) ? value : min)));
 }
 
@@ -74,18 +80,25 @@ function getScenario(seqLen?: number): CapacityScenario {
   return {
     seqLen: seqLen ?? Math.max(1, Math.floor(getNumericInput("benchmark-seq-len"))),
     gpuMemoryGB: Math.max(1, Math.floor(getNumericInput("batch-gpu-memory"))),
+    cpuMemoryGBPerGpu: getNumericInput("cpu-memory"),
     numGpus: Math.max(1, Number(getEl<HTMLSelectElement>("num-gpus").value)),
-    kvDtype: getSelectValue<KvDtype>("dtype"),
-    weightDtype: getSelectValue<WeightDtype>("weight-dtype"),
+    attentionDpSize: attentionDpOptions[Number(getEl<HTMLInputElement>("attention-dp-size").value)],
     memoryUtilization: dataset.defaults.memoryUtilization,
   };
 }
 
 function updateScenarioLabels(): void {
-  const gpuMemoryGB = Math.max(1, Math.floor(getNumericInput("batch-gpu-memory")));
-  const seqLen = Math.max(1, Math.floor(getNumericInput("benchmark-seq-len")));
+  const { gpuMemoryGB, cpuMemoryGBPerGpu, numGpus, seqLen, attentionDpSize } = getScenario();
+  const dpLabel = `DP = ${attentionDpSize ?? numGpus} · TP = ${numGpus / (attentionDpSize ?? numGpus)}`;
   getEl("batch-gpu-memory-value").textContent = `${gpuMemoryGB} GB`;
+  getEl("attention-dp-size-value").textContent = dpLabel;
+  getEl("attention-dp-size").setAttribute("aria-valuetext", dpLabel);
   getEl("benchmark-seq-len-value").textContent = seqLen.toLocaleString();
+  document.querySelectorAll<HTMLButtonElement>("[data-hardware]").forEach((button) => {
+    const preset = HARDWARE_PRESETS[button.dataset.hardware as keyof typeof HARDWARE_PRESETS];
+    button.setAttribute("aria-pressed", String(preset.numGpus === numGpus &&
+      preset.gpuMemoryGB === gpuMemoryGB && preset.cpuMemoryGBPerGpu === cpuMemoryGBPerGpu));
+  });
   document.querySelectorAll<HTMLButtonElement>("[data-gpu-memory]").forEach((button) => {
     button.setAttribute("aria-pressed", String(Number(button.dataset.gpuMemory) === gpuMemoryGB));
   });
@@ -94,23 +107,38 @@ function updateScenarioLabels(): void {
   });
 }
 
+function resetAttentionDp(): void {
+  const numGpus = Number(getEl<HTMLSelectElement>("num-gpus").value);
+  attentionDpOptions = Array.from({ length: numGpus }, (_, index) => index + 1)
+    .filter((dp) => numGpus % dp === 0);
+  const slider = getEl<HTMLInputElement>("attention-dp-size");
+  slider.max = String(attentionDpOptions.length - 1);
+  slider.value = slider.max;
+  slider.disabled = attentionDpOptions.length === 1;
+}
+
+function setHardware({ numGpus, gpuMemoryGB, cpuMemoryGBPerGpu }: (typeof HARDWARE_PRESETS)[keyof typeof HARDWARE_PRESETS] | ModelsDataset["defaults"]): void {
+  getEl<HTMLSelectElement>("num-gpus").value = String(numGpus);
+  getEl<HTMLInputElement>("batch-gpu-memory").value = String(gpuMemoryGB);
+  getEl<HTMLInputElement>("cpu-memory").value = String(cpuMemoryGBPerGpu);
+  resetAttentionDp();
+}
+
 function setGpuMemory(gb: number): void {
   getEl<HTMLInputElement>("batch-gpu-memory").value = String(gb);
-  updateScenarioLabels();
   render();
 }
 
 function setBenchmarkSeqLen(seqLen: number): void {
   getEl<HTMLInputElement>("benchmark-seq-len").value = String(seqLen);
-  updateScenarioLabels();
   render();
 }
 
-function bytesPerToken(model: ViewModel, dtype: KvDtype): number {
-  return dtype === "fp8" ? model.result.fp8 : model.result.bf16;
+function bytesPerToken(model: ViewModel): number {
+  return model.result[model.result.nativeKvDtype];
 }
 
-function effectiveBytesPerToken(model: ViewModel, dtype: KvDtype, seqLen: number): number {
+function effectiveBytesPerToken(model: ViewModel, seqLen: number, dtype: KvCacheResult["nativeKvDtype"] | "bf16" = model.result.nativeKvDtype): number {
   return getKVCacheAtSeqLen(model.result, seqLen, dtype) / seqLen;
 }
 
@@ -136,7 +164,14 @@ function heatColorInverse(value: number, min: number, max: number): string {
   return heatColor(1 / value, 1 / max, 1 / min);
 }
 
-// Numbered callouts plus a complete model key keep dense plots identifiable.
+const WHALE = "M1 5c3 0 4 1 5 3 2-3 5-4 8-4 4 0 6 2 6 5 0 4-4 6-9 6-4 0-7-2-8-5C1 9 0 7 1 5Z M17 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z";
+const whalePath = new Path2D(WHALE);
+
+function shortModelLabel(name: string): string {
+  if (name.startsWith("DeepSeek-")) return `🐋${name.slice("DeepSeek-".length).toLowerCase()}`;
+  return name.replace(/^Mistral-/, "M-").replace(/^MiniMax-/, "MM-");
+}
+
 function pointLabelPlugin(pluginId: string) {
   return {
     id: pluginId,
@@ -150,9 +185,13 @@ function pointLabelPlugin(pluginId: string) {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       elements.forEach((element: { x: number; y: number }, index: number) => {
-        const width = 22, height = 17;
+        const label = shortModelLabel(chart.data.datasets[0].data[index].name);
+        const whale = label.startsWith("🐋");
+        const text = whale ? label.slice("🐋".length) : label;
+        const iconWidth = whale ? 14 : 0;
+        const width = ctx.measureText(text).width + iconWidth + 10, height = 17;
         const candidates: typeof placed = [];
-        for (const radius of [14, 28, 42, 56, 72, 90]) {
+        for (const radius of [18, 30, 42, 56, 72, 90, 108, 126]) {
           for (let angle = 0; angle < 8; angle += 1) {
             candidates.push({
               x: element.x + Math.cos(angle * Math.PI / 4) * radius - width / 2,
@@ -170,11 +209,8 @@ function pointLabelPlugin(pluginId: string) {
           !elements.some((other: { x: number; y: number }) =>
             other.x + 7 > candidate.x && other.x - 7 < candidate.x + width &&
             other.y + 7 > candidate.y && other.y - 7 < candidate.y + height),
-        ) ?? {
-          x: Math.max(chartArea.left, Math.min(chartArea.right - width, element.x + 12)),
-          y: Math.max(chartArea.top, Math.min(chartArea.bottom - height, element.y - 25)),
-          width, height,
-        };
+        );
+        if (!box) return;
         placed.push(box);
         ctx.beginPath();
         ctx.strokeStyle = "#aebcb3";
@@ -184,8 +220,16 @@ function pointLabelPlugin(pluginId: string) {
         ctx.stroke();
         ctx.fillStyle = "#fff";
         ctx.fillRect(box.x, box.y, width, height);
+        if (whale) {
+          ctx.save();
+          ctx.translate(box.x + 5, box.y + 3);
+          ctx.scale(0.6, 0.6);
+          ctx.fillStyle = "#347e9e";
+          ctx.fill(whalePath, "evenodd");
+          ctx.restore();
+        }
         ctx.fillStyle = "#394940";
-        ctx.fillText(String(index + 1), box.x + width / 2, box.y + height / 2);
+        ctx.fillText(text, box.x + (width + iconWidth) / 2, box.y + height / 2);
       });
       ctx.restore();
     },
@@ -193,9 +237,15 @@ function pointLabelPlugin(pluginId: string) {
 }
 
 function renderModelKey(id: string, models: ViewModel[]): void {
-  getEl(id).innerHTML = models.map((model, index) =>
-    `<li><span class="key-index" style="color:${modelColor(model)}">${index + 1}</span><span>${escapeHtml(model.name)}</span></li>`,
-  ).join("");
+  getEl(id).innerHTML = models.map((model) => {
+    const label = shortModelLabel(model.name);
+    const name = label.startsWith("🐋")
+      ? `<svg width="13" height="10" viewBox="0 0 21 16" aria-hidden="true"><path fill="#347e9e" fill-rule="evenodd" d="${WHALE}"/></svg>${escapeHtml(label.slice("🐋".length))}`
+      : escapeHtml(label);
+    return `<li><strong style="color:${modelColor(model)}">${name}</strong>${
+      label === model.name ? "" : `<span>→ ${escapeHtml(model.name)}</span>`
+    }</li>`;
+  }).join("");
 }
 
 function readableLogTicks(scale: any): void {
@@ -233,8 +283,8 @@ function downloadChart(canvasId: string, filename: string, title: string): void 
   ctx.font = '16px -apple-system, BlinkMacSystemFont, sans-serif';
   const scenario = getScenario();
   const caption = canvasId === "benchmarkChart"
-    ? `${scenario.kvDtype.toUpperCase()} KV · ${scenario.weightDtype.toUpperCase()} weights · ${scenario.numGpus} × ${scenario.gpuMemoryGB} GB · ${scenario.seqLen.toLocaleString()} context`
-    : `${scenario.kvDtype.toUpperCase()} KV · ${BYTES_PER_TOKEN_REFERENCE_SEQ_LEN.toLocaleString()}-token reference context`;
+    ? `${scenario.numGpus} GPUs · ${scenario.gpuMemoryGB} GB G1 + ${scenario.cpuMemoryGBPerGpu} GB G2 per GPU · DP ${scenario.attentionDpSize} · ${scenario.seqLen.toLocaleString()} context`
+    : `FP8 or native FP4 KV · ${BYTES_PER_TOKEN_REFERENCE_SEQ_LEN.toLocaleString()}-token reference context`;
   ctx.fillText(caption, exportCanvas.width / 2, 76, exportCanvas.width - 24);
   const chart = Chart.getChart(canvas);
   const previousLabels = showPointLabels;
@@ -298,36 +348,35 @@ function filteredModels(): ViewModel[] {
 function render(): void {
   if (!dataset) return;
   updateScenarioLabels();
-  const dtype = getSelectValue<KvDtype>("dtype");
   const modelData = filteredModels().sort((a, b) =>
-    effectiveBytesPerToken(a, dtype, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN) -
-    effectiveBytesPerToken(b, dtype, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN),
+    effectiveBytesPerToken(a, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN) -
+    effectiveBytesPerToken(b, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN),
   );
   lastModelData = modelData;
   const scenario = getScenario();
-  const fitting = modelData.filter((model) => (capacityForModel(model, scenario)?.maxRequests ?? 0) > 0);
+  const fitting = modelData.filter((model) => (capacityForModel(model, scenario)?.maxSessionsG1G2 ?? 0) > 0);
   getEl("model-count").textContent = String(modelData.length);
   getEl("model-count-note").textContent = `Of ${viewModels.length} curated configurations`;
   getEl("fit-count").textContent = String(fitting.length);
   getEl("total-memory").innerHTML = `${(scenario.gpuMemoryGB * scenario.numGpus).toLocaleString()} <small>GB</small>`;
-  getEl("memory-note").textContent = `${scenario.numGpus} GPUs × ${scenario.gpuMemoryGB} GB each`;
+  getEl("memory-note").textContent = `${scenario.numGpus} GPUs × ${scenario.gpuMemoryGB} GB G1 + ${scenario.cpuMemoryGBPerGpu} GB G2 each`;
   getEl("utilization-label").textContent = `${Math.round(scenario.memoryUtilization * 100)}%`;
   getEl("filter-status").textContent = `${modelData.length} of ${viewModels.length} models`;
   getEl("clear-filters").hidden = getSelectValue("architecture-filter") === "all" && !getEl<HTMLInputElement>("model-search").value;
   getEl("no-results").hidden = modelData.length > 0;
-  getEl("footprint-caption").textContent = `${dtype.toUpperCase()} KV cache · 100K reference context`;
+  getEl("footprint-caption").textContent = "FP8 or native FP4 KV · 100K reference context";
   for (const view of ["footprint", "benchmark", "size"] as const) {
     getEl(`panel-${view}`).hidden = view !== activeView || modelData.length === 0;
   }
   if (modelData.length > 0) {
-    if (activeView === "footprint") renderBarChart(modelData, dtype);
+    if (activeView === "footprint") renderBarChart(modelData);
     if (activeView === "benchmark") renderBenchmarkChart(modelData);
     if (activeView === "size") {
-      renderScatterChart(modelData, dtype, "active", "scatterChartActive");
-      renderScatterChart(modelData, dtype, "total", "scatterChartTotal");
+      renderScatterChart(modelData, "active", "scatterChartActive");
+      renderScatterChart(modelData, "total", "scatterChartTotal");
     }
   }
-  renderKVHeatmap(modelData, dtype);
+  renderKVHeatmap(modelData);
   renderBatchHeatmap(modelData);
   renderTable(modelData);
   renderStatus();
@@ -346,14 +395,11 @@ function setView(view: ChartView): void {
 function resetScenario(): void {
   if (!dataset) return;
   const defaults = dataset.defaults;
-  getEl<HTMLSelectElement>("dtype").value = defaults.kvDtype;
-  getEl<HTMLInputElement>("batch-gpu-memory").value = String(defaults.gpuMemoryGB);
-  getEl<HTMLSelectElement>("num-gpus").value = String(defaults.numGpus);
-  getEl<HTMLSelectElement>("weight-dtype").value = defaults.weightDtype;
+  setHardware(defaults);
   getEl<HTMLInputElement>("benchmark-seq-len").value = String(defaults.seqLen);
 }
 
-function renderBarChart(modelData: ViewModel[], dtype: KvDtype): void {
+function renderBarChart(modelData: ViewModel[]): void {
   const ctx = getEl<HTMLCanvasElement>("barChart").getContext("2d");
   if (!ctx) return;
   if (barChart) barChart.destroy();
@@ -367,7 +413,7 @@ function renderBarChart(modelData: ViewModel[], dtype: KvDtype): void {
       datasets: [
         {
           data: modelData.map((model) =>
-            effectiveBytesPerToken(model, dtype, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN),
+            effectiveBytesPerToken(model, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN),
           ),
           backgroundColor: modelData.map(modelColor),
           borderRadius: 3,
@@ -389,7 +435,7 @@ function renderBarChart(modelData: ViewModel[], dtype: KvDtype): void {
               const type = getModelType(model.result).label;
               return [
                 `${formatNumber(context.raw)} effective bytes/token at ${BYTES_PER_TOKEN_REFERENCE_SEQ_LEN.toLocaleString()} tokens (${type})`,
-                `Raw append cost: ${formatNumber(bytesPerToken(model, dtype))} bytes/token`,
+                `Raw append cost: ${formatNumber(bytesPerToken(model))} bytes/token (${model.result.nativeKvDtype.toUpperCase()})`,
               ];
             },
           },
@@ -398,7 +444,7 @@ function renderBarChart(modelData: ViewModel[], dtype: KvDtype): void {
       scales: {
         x: {
           type: logScale ? "logarithmic" : "linear",
-          min: logScale ? 1 : 0,
+          min: logScale ? undefined : 0,
           position: "top",
           title: { display: true, text: `Bytes / token · ${logScale ? "logarithmic" : "linear"} scale` },
           ticks: { maxTicksLimit: 5, minRotation: 0, maxRotation: 0, autoSkipPadding: 20, callback: compactTick },
@@ -422,7 +468,6 @@ function renderBarChart(modelData: ViewModel[], dtype: KvDtype): void {
 
 function renderScatterChart(
   modelData: ViewModel[],
-  dtype: KvDtype,
   paramType: "active" | "total",
   canvasId: string,
 ): void {
@@ -440,7 +485,7 @@ function renderScatterChart(
       paramType === "total"
         ? model.architecture.total_params_b
         : model.architecture.active_params_b,
-    y: effectiveBytesPerToken(model, dtype, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN),
+    y: effectiveBytesPerToken(model, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN),
     name: model.name,
     model,
   }));
@@ -476,7 +521,7 @@ function renderScatterChart(
               const type = getModelType(point.model.result).label;
               return [
                 `${point.name}: ${point.x}B params, ${formatNumber(point.y)} effective bytes/token (${type})`,
-                `Raw append cost: ${formatNumber(bytesPerToken(point.model, dtype))} bytes/token`,
+                `Raw append cost: ${formatNumber(bytesPerToken(point.model))} bytes/token (${point.model.result.nativeKvDtype.toUpperCase()})`,
               ];
             },
           },
@@ -534,7 +579,7 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
         row.aa !== null &&
         row.aa.intelligenceIndex !== undefined &&
         row.capacity !== null &&
-        row.capacity.maxRequests > 0,
+        row.capacity.maxSessionsG1G2 > 0,
     );
 
   renderModelKey("benchmark-model-key", rows.map((row) => row.model));
@@ -552,7 +597,7 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
   }
 
   getEl("benchmark-status").textContent =
-    `Showing ${rows.length} models at ${scenario.seqLen.toLocaleString()} tokens, ${scenario.gpuMemoryGB} GB/GPU, ${scenario.numGpus} perfectly sharded GPUs.`;
+    `Showing ${rows.length} models at ${scenario.seqLen.toLocaleString()} tokens, ${scenario.numGpus} GPUs with ${scenario.gpuMemoryGB} GB G1 + ${scenario.cpuMemoryGBPerGpu} GB G2 per GPU, attention DP ${scenario.attentionDpSize}.`;
 
   benchmarkChart = new Chart(ctx, {
     type: "scatter",
@@ -560,7 +605,7 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
       datasets: [
         {
           data: rows.map((row) => ({
-            x: row.capacity.maxRequests,
+            x: row.capacity.maxSessionsG1G2,
             y: row.aa.intelligenceIndex,
             name: row.model.name,
             row,
@@ -585,9 +630,11 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
             label: (context: any) => {
               const row = context.raw.row;
               return [
-                `${row.model.name}: ${context.raw.y} intelligence, ${context.raw.x.toLocaleString()} reqs`,
-                `KV/req/GPU: ${formatBytes(row.capacity.kvBytesPerRequestPerGpu)}`,
-                `Weights/GPU: ${formatBytes(row.capacity.weightBytesPerGpu)}`,
+                `${row.model.name}: ${context.raw.y} intelligence`,
+                `G1+G2 sessions: ${row.capacity.maxSessionsG1G2.toLocaleString()}`,
+                `G1 (HBM) alone: ${row.capacity.maxSessionsG1.toLocaleString()} · G2 (CPU) adds ${(row.capacity.maxSessionsG1G2 - row.capacity.maxSessionsG1).toLocaleString()}`,
+                `KV/session/GPU: ${formatBytes(row.capacity.kvBytesPerRequestPerGpu)} (${row.model.result.nativeKvDtype.toUpperCase()})`,
+                `Weights/GPU: ${formatBytes(row.capacity.weightBytesPerGpu)} (${formatBytes(row.capacity.attentionWeightBytesPerGpu)} attention)`,
                 `Speed: ${formatMetric(row.aa.meanOutputTokensPerSecond && row.aa.meanOutputTokensPerSecond > 0 ? row.aa.meanOutputTokensPerSecond : undefined, " tok/s")}`,
                 `Price: ${formatMetric(row.aa.priceBlendedUsdPer1MTokens, " USD/1M")}`,
               ];
@@ -598,7 +645,7 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
       scales: {
         x: {
           type: "logarithmic",
-          title: { display: true, text: "Max Concurrent Requests" },
+          title: { display: true, text: "Max Sessions Stored in G1/G2" },
           afterBuildTicks: readableLogTicks,
           ticks: { maxTicksLimit: 5, minRotation: 0, maxRotation: 0, autoSkipPadding: 20, callback: compactTick },
         },
@@ -611,17 +658,17 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
   });
 }
 
-function renderKVHeatmap(modelData: ViewModel[], dtype: KvDtype): void {
+function renderKVHeatmap(modelData: ViewModel[]): void {
   const sortSeqLen = HEATMAP_SEQ_LENS[kvSortState.col];
   const sorted = [...modelData].sort((a, b) => {
-    const aValue = getKVCacheAtSeqLen(a.result, sortSeqLen, dtype);
-    const bValue = getKVCacheAtSeqLen(b.result, sortSeqLen, dtype);
+    const aValue = getKVCacheAtSeqLen(a.result, sortSeqLen, a.result.nativeKvDtype);
+    const bValue = getKVCacheAtSeqLen(b.result, sortSeqLen, b.result.nativeKvDtype);
     return kvSortState.asc ? aValue - bValue : bValue - aValue;
   });
 
   const colRanges = HEATMAP_SEQ_LENS.map((seqLen) => {
     const values = sorted
-      .map((model) => getKVCacheAtSeqLen(model.result, seqLen, dtype))
+      .map((model) => getKVCacheAtSeqLen(model.result, seqLen, model.result.nativeKvDtype))
       .filter((value) => value > 0);
     return { min: Math.min(...values), max: Math.max(...values) };
   });
@@ -637,7 +684,7 @@ function renderKVHeatmap(modelData: ViewModel[], dtype: KvDtype): void {
     const type = getModelType(model.result);
     html += `<tr><td>${escapeHtml(model.name)}</td><td><span class="badge ${type.className}">${type.label}</span></td>`;
     HEATMAP_SEQ_LENS.forEach((seqLen, colIndex) => {
-      const value = getKVCacheAtSeqLen(model.result, seqLen, dtype);
+      const value = getKVCacheAtSeqLen(model.result, seqLen, model.result.nativeKvDtype);
       const bg = heatColor(value, colRanges[colIndex].min, colRanges[colIndex].max);
       html += `<td style="background:${bg}">${formatBytes(value)}</td>`;
     });
@@ -654,27 +701,27 @@ function kvSortCol(colIdx: number): void {
     kvSortState.col = colIdx;
     kvSortState.asc = true;
   }
-  renderKVHeatmap(lastModelData, getSelectValue<KvDtype>("dtype"));
+  renderKVHeatmap(lastModelData);
 }
 
 function renderBatchHeatmap(modelData: ViewModel[]): void {
   const scenario = getScenario();
   const modelsWithParams = modelData.filter(
-    (model) => model.architecture.total_params_b !== undefined,
+    (model) => model.architecture.total_params_b !== undefined || model.architecture.checkpoint_weight_bytes !== undefined,
   );
 
-  const getMaxReqs = (model: ViewModel, seqLen: number) =>
-    capacityForModel(model, { ...scenario, seqLen })?.maxRequests ?? 0;
+  const getMaxSessions = (model: ViewModel, seqLen: number) =>
+    capacityForModel(model, { ...scenario, seqLen })?.maxSessionsG1G2 ?? 0;
 
   const sortSeqLen = HEATMAP_SEQ_LENS[batchSortState.col];
   const sorted = [...modelsWithParams].sort((a, b) => {
-    const aValue = getMaxReqs(a, sortSeqLen);
-    const bValue = getMaxReqs(b, sortSeqLen);
+    const aValue = getMaxSessions(a, sortSeqLen);
+    const bValue = getMaxSessions(b, sortSeqLen);
     return batchSortState.asc ? aValue - bValue : bValue - aValue;
   });
 
   const colRanges = HEATMAP_SEQ_LENS.map((seqLen) => {
-    const values = sorted.map((model) => getMaxReqs(model, seqLen)).filter((value) => value > 0);
+    const values = sorted.map((model) => getMaxSessions(model, seqLen)).filter((value) => value > 0);
     return { min: values.length ? Math.min(...values) : 1, max: values.length ? Math.max(...values) : 1 };
   });
 
@@ -688,9 +735,9 @@ function renderBatchHeatmap(modelData: ViewModel[]): void {
   sorted.forEach((model) => {
     html += `<tr><td>${escapeHtml(model.name)}</td>`;
     HEATMAP_SEQ_LENS.forEach((seqLen, colIndex) => {
-      const reqs = getMaxReqs(model, seqLen);
-      const bg = reqs === 0 ? "#f5f7f3" : heatColorInverse(reqs, colRanges[colIndex].min, colRanges[colIndex].max);
-      const text = reqs === 0 ? "-" : reqs.toLocaleString();
+      const sessions = getMaxSessions(model, seqLen);
+      const bg = sessions === 0 ? "#f5f7f3" : heatColorInverse(sessions, colRanges[colIndex].min, colRanges[colIndex].max);
+      const text = sessions === 0 ? "-" : sessions.toLocaleString();
       html += `<td style="background:${bg}">${text}</td>`;
     });
     html += "</tr>";
@@ -717,10 +764,10 @@ function renderTable(modelData: ViewModel[]): void {
     .map((model) => {
       const result = model.result;
       const type = getModelType(result);
-      const bf16PerTokenAt100k = effectiveBytesPerToken(model, "bf16", BYTES_PER_TOKEN_REFERENCE_SEQ_LEN);
-      const fp8PerTokenAt100k = effectiveBytesPerToken(model, "fp8", BYTES_PER_TOKEN_REFERENCE_SEQ_LEN);
+      const bf16PerTokenAt100k = effectiveBytesPerToken(model, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN, "bf16");
+      const nativePerTokenAt100k = effectiveBytesPerToken(model, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN);
       const bf16At128k = getKVCacheAtSeqLen(result, contextLength, "bf16");
-      const fp8At128k = getKVCacheAtSeqLen(result, contextLength, "fp8");
+      const nativeAt128k = getKVCacheAtSeqLen(result, contextLength, result.nativeKvDtype);
 
       let layersInfo: string | number = result.numLayers;
       if (result.deepseekV4) {
@@ -750,9 +797,9 @@ function renderTable(modelData: ViewModel[]): void {
         <td>${result.useMLA ? "-" : result.kvHeads}</td>
         <td>${headDimInfo}</td>
         <td>${formatNumber(bf16PerTokenAt100k)}</td>
-        <td>${formatNumber(fp8PerTokenAt100k)}</td>
+        <td>${formatNumber(nativePerTokenAt100k)} <span class="muted">${result.nativeKvDtype.toUpperCase()}</span></td>
         <td>${formatBytes(bf16At128k)}${bounded ? "*" : ""}</td>
-        <td>${formatBytes(fp8At128k)}${bounded ? "*" : ""}</td>
+        <td>${formatBytes(nativeAt128k)}${bounded ? "*" : ""}</td>
         <td>${formatMetric(aa?.intelligenceIndex)}</td>
         <td>${formatMetric(aa?.meanOutputTokensPerSecond && aa.meanOutputTokensPerSecond > 0 ? aa.meanOutputTokensPerSecond : undefined)}</td>
         <td>${formatMetric(aa?.meanTimeToFirstTokenSeconds)}</td>
@@ -786,6 +833,13 @@ function bindClickHandlers(): void {
     const benchmarkSeqLen = button.dataset.benchmarkSeqLen;
     if (benchmarkSeqLen) {
       setBenchmarkSeqLen(Number(benchmarkSeqLen));
+      return;
+    }
+
+    const hardware = button.dataset.hardware as keyof typeof HARDWARE_PRESETS | undefined;
+    if (hardware) {
+      setHardware(HARDWARE_PRESETS[hardware]);
+      render();
       return;
     }
 
@@ -834,16 +888,22 @@ async function main(): Promise<void> {
     const architectures = [...new Set(viewModels.map((model) => getModelType(model.result).label))].sort();
     getEl("architecture-filter").innerHTML += architectures
       .map((label) => `<option value="${escapeHtml(label)}">${escapeHtml(label)}</option>`).join("");
-    for (const id of ["dtype", "num-gpus", "weight-dtype", "architecture-filter", "log-scale"]) {
-      getEl(id).addEventListener("change", render);
-    }
-    for (const id of ["batch-gpu-memory", "benchmark-seq-len", "model-search"]) {
-      getEl(id).addEventListener("input", render);
-    }
-    getEl("benchmark-seq-len").addEventListener("change", () => {
-      getEl<HTMLInputElement>("benchmark-seq-len").value = String(getNumericInput("benchmark-seq-len"));
+    getEl("num-gpus").addEventListener("change", () => {
+      resetAttentionDp();
       render();
     });
+    for (const id of ["architecture-filter", "log-scale"]) {
+      getEl(id).addEventListener("change", render);
+    }
+    for (const id of ["batch-gpu-memory", "cpu-memory", "attention-dp-size", "benchmark-seq-len", "model-search"]) {
+      getEl(id).addEventListener("input", render);
+    }
+    for (const id of ["benchmark-seq-len", "cpu-memory"]) {
+      getEl(id).addEventListener("change", () => {
+        getEl<HTMLInputElement>(id).value = String(getNumericInput(id));
+        render();
+      });
+    }
     document.querySelectorAll<HTMLInputElement>(".point-label-toggle").forEach((input) => {
       input.addEventListener("change", () => {
         showPointLabels = input.checked;
