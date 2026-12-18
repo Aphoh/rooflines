@@ -1,5 +1,5 @@
 import { escapeHtml, formatBytes, formatMetric, formatNumber } from "./format";
-import { readableLogTicks as selectLogTicks } from "./chart-utils";
+import { costParetoFrontier, readableLogTicks as selectLogTicks } from "./chart-utils";
 import { LAB_LOGO_URLS, modelLabel } from "./model-labels";
 import Chart from "chart.js/auto";
 import {
@@ -29,7 +29,8 @@ Chart.defaults.plugins.tooltip.backgroundColor = "#202e2b";
 Chart.defaults.plugins.tooltip.padding = 12;
 Chart.defaults.plugins.tooltip.cornerRadius = 6;
 
-type ChartView = "footprint" | "benchmark" | "size";
+const CHART_VIEWS = ["footprint", "benchmark", "cost"] as const;
+type ChartView = typeof CHART_VIEWS[number];
 let activeView: ChartView = "footprint";
 let showPointLabels = true;
 
@@ -48,8 +49,7 @@ let attentionDpOptions = [1, 2, 4, 8];
 let dataset: ModelsDataset | null = null;
 let viewModels: ViewModel[] = [];
 let barChart: any = null;
-let scatterChartActive: any = null;
-let scatterChartTotal: any = null;
+const costCharts = new Map<string, Chart>();
 let benchmarkChart: any = null;
 let kvSortState = { col: HEATMAP_SEQ_LENS.length - 1, asc: true };
 let batchSortState = { col: HEATMAP_SEQ_LENS.length - 1, asc: false };
@@ -270,11 +270,13 @@ function downloadChart(canvasId: string, filename: string, title: string): void 
   const canvas = getEl<HTMLCanvasElement>(canvasId);
   const titleHeight = 106;
   const keyId = canvasId === "benchmarkChart" ? "benchmark-model-key" :
-    canvasId.startsWith("scatterChart") ? "size-model-key" : null;
+    canvasId.startsWith("costChart") ? "cost-model-key" : null;
+  const chart = Chart.getChart(canvas);
+  const plottedNames = new Set(chart?.data.datasets[0].data.map((point: any) => point.name));
   const keyItems = keyId ? Array.from(getEl(keyId).querySelectorAll("li")).map((item) => {
     const name = item.dataset.modelName ?? item.textContent ?? "";
     return { name, image: pointLabel(name).image };
-  }) : [];
+  }).filter((item) => plottedNames.has(item.name)) : [];
   const pixelRatio = canvas.width / canvas.clientWidth;
   const columns = canvas.clientWidth >= 700 ? 2 : 1;
   const rowHeight = 21 * pixelRatio;
@@ -294,11 +296,11 @@ function downloadChart(canvasId: string, filename: string, title: string): void 
   ctx.fillText(title, exportCanvas.width / 2, 40);
   ctx.font = '16px -apple-system, BlinkMacSystemFont, sans-serif';
   const scenario = getScenario();
-  const caption = canvasId === "benchmarkChart"
+  const caption = canvasId === "benchmarkChart" || canvasId === "costChartSessions"
     ? `${scenario.numGpus} GPUs · ${scenario.gpuMemoryGB} GB G1 + ${scenario.cpuMemoryGBPerGpu} GB G2 per GPU · DP ${scenario.attentionDpSize} · ${scenario.seqLen.toLocaleString()} context`
+    : canvasId.startsWith("costChart") ? "AA Intelligence Index suite cost (USD) · smaller parameter footprint and lower cost are better"
     : `FP8 or native FP4 KV · ${BYTES_PER_TOKEN_REFERENCE_SEQ_LEN.toLocaleString()}-token reference context`;
   ctx.fillText(caption, exportCanvas.width / 2, 76, exportCanvas.width - 24);
-  const chart = Chart.getChart(canvas);
   const previousLabels = showPointLabels;
   if (keyId && chart) {
     showPointLabels = true;
@@ -373,16 +375,13 @@ function render(): void {
   getEl("clear-filters").hidden = getSelectValue("architecture-filter") === "all" && !getEl<HTMLInputElement>("model-search").value;
   getEl("no-results").hidden = modelData.length > 0;
   getEl("footprint-caption").textContent = "FP8 or native FP4 KV · 100K reference context";
-  for (const view of ["footprint", "benchmark", "size"] as const) {
+  for (const view of CHART_VIEWS) {
     getEl(`panel-${view}`).hidden = view !== activeView || modelData.length === 0;
   }
   if (modelData.length > 0) {
     if (activeView === "footprint") renderBarChart(modelData);
     if (activeView === "benchmark") renderBenchmarkChart(modelData);
-    if (activeView === "size") {
-      renderScatterChart(modelData, "active", "scatterChartActive");
-      renderScatterChart(modelData, "total", "scatterChartTotal");
-    }
+    if (activeView === "cost") renderCostCharts(modelData);
   }
   renderKVHeatmap(modelData);
   renderBatchHeatmap(modelData);
@@ -474,96 +473,110 @@ function renderBarChart(modelData: ViewModel[]): void {
   });
 }
 
-function renderScatterChart(
-  modelData: ViewModel[],
-  paramType: "active" | "total",
-  canvasId: string,
-): void {
-  const ctx = getEl<HTMLCanvasElement>(canvasId).getContext("2d");
-  if (!ctx) return;
+const usd = (value: number) => new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2,
+}).format(value);
 
-  const modelsWithSize = modelData.filter(
-    (model) =>
-      model.architecture.total_params_b !== undefined &&
-      model.architecture.active_params_b !== undefined,
-  );
-  renderModelKey("size-model-key", modelsWithSize);
-  const points = modelsWithSize.map((model) => ({
-    x:
-      paramType === "total"
-        ? model.architecture.total_params_b
-        : model.architecture.active_params_b,
-    y: effectiveBytesPerToken(model, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN),
-    name: model.name,
-    model,
-  }));
+function renderCostCharts(modelData: ViewModel[]): void {
+  const scenario = getScenario();
+  const modelsWithCost = modelData.filter((model) => {
+    const cost = model.artificialAnalysis?.totalSuiteCostUsd;
+    return cost !== undefined && Number.isFinite(cost) && cost >= 0;
+  });
+  const missingCount = modelData.length - modelsWithCost.length;
+  getEl("cost-status").textContent = `${modelsWithCost.length} of ${modelData.length} filtered models have suite cost data.` +
+    (missingCount ? ` ${missingCount} without cost data omitted; costs are not estimated.` : "");
 
-  if (paramType === "active" && scatterChartActive) scatterChartActive.destroy();
-  if (paramType === "total" && scatterChartTotal) scatterChartTotal.destroy();
-
-  const chart = new Chart(ctx, {
-    type: "scatter",
-    data: {
-      datasets: [
-        {
-          data: points,
-          backgroundColor: modelsWithSize.map(modelColor),
-          pointRadius: 6,
-          pointHoverRadius: 9,
-          pointBorderColor: '#fff',
-          pointBorderWidth: 1.5,
-          pointHitRadius: 12,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      layout: { padding: { top: 16, right: 16 } },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: (context: any) => {
-              const point = context.raw;
-              const type = getModelType(point.model.result).label;
-              return [
-                `${point.name}: ${point.x}B params, ${formatNumber(point.y)} effective bytes/token (${type})`,
-                `Raw append cost: ${formatNumber(bytesPerToken(point.model))} bytes/token (${point.model.result.nativeKvDtype.toUpperCase()})`,
-              ];
+  const plots = [
+    { id: "Sessions", label: "Max sessions stored in G1/G2", direction: "max" as const },
+    { id: "Active", label: "Active parameters (B)", direction: "min" as const },
+    { id: "Total", label: "Total parameters (B)", direction: "min" as const },
+  ];
+  const plottedModels = new Set<ViewModel>();
+  for (const plot of plots) {
+    const canvasId = `costChart${plot.id}`;
+    costCharts.get(canvasId)?.destroy();
+    costCharts.delete(canvasId);
+    const points = modelsWithCost.flatMap((model) => {
+      const capacity = plot.id === "Sessions" ? capacityForModel(model, scenario) : null;
+      const x = plot.id === "Sessions" ? capacity?.maxSessionsG1G2 :
+        plot.id === "Active" ? model.architecture.active_params_b : model.architecture.total_params_b;
+      if (x === undefined || !Number.isFinite(x) || x <= 0) return [];
+      plottedModels.add(model);
+      return [{ x, y: model.artificialAnalysis!.totalSuiteCostUsd!, name: model.name, model, capacity }];
+    });
+    const frontier = costParetoFrontier(points, plot.direction);
+    const frontierPoints = new Set(frontier);
+    const empty = points.length === 0;
+    getEl(`${canvasId}-wrap`).hidden = empty;
+    getEl(`${canvasId}-empty`).hidden = !empty;
+    getEl(`${canvasId}-empty`).textContent = modelsWithCost.length === 0
+      ? "No suite cost data is available for these models. Try clearing your filters."
+      : plot.id === "Sessions" ? "No model with suite cost data fits this scenario. Try more GPUs, more memory, or a shorter context."
+      : "No parameter counts are available for these models.";
+    getEl(`${canvasId}-status`).textContent = `${points.length} plotted · ${frontier.length} on the Pareto frontier` +
+      (plot.id === "Sessions" ? ` · ${scenario.seqLen.toLocaleString()} tokens · ${scenario.numGpus} GPUs · ${scenario.gpuMemoryGB} GB G1 + ${scenario.cpuMemoryGBPerGpu} GB G2 per GPU · attention DP ${scenario.attentionDpSize}.` : ".");
+    document.querySelector<HTMLButtonElement>(`[data-download-canvas="${canvasId}"]`)!.disabled = empty;
+    if (empty) continue;
+    const ctx = getEl<HTMLCanvasElement>(canvasId).getContext("2d");
+    if (!ctx) continue;
+    costCharts.set(canvasId, new Chart(ctx, {
+      type: "scatter",
+      data: {
+        datasets: [
+          {
+            label: "Models", data: points,
+            backgroundColor: points.map((point) => modelColor(point.model)),
+            pointRadius: points.map((point) => frontierPoints.has(point) ? 7 : 5),
+            pointHoverRadius: 9, pointHitRadius: 12,
+            pointBorderColor: points.map((point) => frontierPoints.has(point) ? "#202e2b" : "#fff"),
+            pointBorderWidth: 1.5,
+          },
+          {
+            label: "Pareto frontier", data: frontier, showLine: true, fill: false,
+            borderColor: "#267260", borderDash: [6, 4], borderWidth: 2,
+            pointRadius: 0, pointHitRadius: 0, pointHoverRadius: 0,
+          },
+        ],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        layout: { padding: { top: 16, right: 16 } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            filter: (item) => item.datasetIndex === 0,
+            callbacks: {
+              label: (context: any) => {
+                const point = context.raw;
+                return [
+                  point.name,
+                  `AA suite cost: ${usd(point.y)}`,
+                  `${plot.label}: ${point.x.toLocaleString()}`,
+                  ...(point.capacity ? [`G1 alone: ${point.capacity.maxSessionsG1.toLocaleString()} sessions`] : []),
+                  `Intelligence Index: ${formatMetric(point.model.artificialAnalysis?.intelligenceIndex)}`,
+                  frontierPoints.has(point) ? "Pareto frontier" : "Dominated in this comparison",
+                ];
+              },
             },
           },
         },
-      },
-      scales: {
-        x: {
-          type: "logarithmic",
-          title: {
-            display: true,
-            text: paramType === "total" ? "Total Parameters (B)" : "Active Parameters (B)",
+        scales: {
+          x: {
+            type: "logarithmic", title: { display: true, text: plot.label },
+            afterBuildTicks: readableLogTicks,
+            ticks: { maxTicksLimit: 5, minRotation: 0, maxRotation: 0, autoSkipPadding: 20, callback: compactTick },
           },
-          afterBuildTicks: readableLogTicks,
-          ticks: {
-            maxTicksLimit: 5, minRotation: 0, maxRotation: 0, autoSkipPadding: 16,
-            callback: (value: string | number) => `${formatNumber(Number(value))}B`,
+          y: {
+            beginAtZero: true, title: { display: true, text: "Total suite cost (USD) ↓" },
+            ticks: { maxTicksLimit: 6, callback: (value) => `$${compactTick(value)}` },
           },
         },
-        y: {
-          type: "logarithmic",
-          title: {
-            display: true,
-            text: `Effective KV Bytes/Token at ${BYTES_PER_TOKEN_REFERENCE_SEQ_LEN.toLocaleString()}`,
-          },
-          afterBuildTicks: readableLogTicks,
-          ticks: { maxTicksLimit: 6, minRotation: 0, maxRotation: 0, autoSkipPadding: 16, callback: compactTick },
-        },
       },
-    },
-    plugins: [pointLabelPlugin(`${canvasId}-labels`)],
-  });
-
-  if (paramType === "active") scatterChartActive = chart;
-  else scatterChartTotal = chart;
+      plugins: [pointLabelPlugin(`${canvasId}-labels`)],
+    }));
+  }
+  renderModelKey("cost-model-key", [...plottedModels]);
 }
 
 function renderBenchmarkChart(modelData: ViewModel[]): void {
@@ -812,6 +825,9 @@ function renderTable(modelData: ViewModel[]): void {
         <td>${formatMetric(aa?.meanOutputTokensPerSecond && aa.meanOutputTokensPerSecond > 0 ? aa.meanOutputTokensPerSecond : undefined)}</td>
         <td>${formatMetric(aa?.meanTimeToFirstTokenSeconds)}</td>
         <td>${formatMetric(aa?.priceBlendedUsdPer1MTokens)}</td>
+        <td>${formatMetric(model.architecture.active_params_b)}</td>
+        <td>${formatMetric(model.architecture.total_params_b)}</td>
+        <td>${aa?.totalSuiteCostUsd === undefined ? "—" : usd(aa.totalSuiteCostUsd)}</td>
       </tr>`;
     })
     .join("");
@@ -925,9 +941,9 @@ async function main(): Promise<void> {
     getEl("tab-footprint").parentElement!.addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
-      const views: ChartView[] = ["footprint", "benchmark", "size"];
+      const views = CHART_VIEWS;
       const index = views.indexOf(activeView);
-      const next = event.key === "Home" ? 0 : event.key === "End" ? 2 :
+      const next = event.key === "Home" ? 0 : event.key === "End" ? views.length - 1 :
         (index + (event.key === "ArrowRight" ? 1 : -1) + views.length) % views.length;
       setView(views[next]);
       getEl(`tab-${views[next]}`).focus();
@@ -939,7 +955,7 @@ async function main(): Promise<void> {
     getEl("filter-status").textContent = "Data unavailable";
     getEl("no-results").hidden = false;
     getEl("no-results").textContent = "We couldn’t load the model configurations. Please refresh to try again.";
-    for (const view of ["footprint", "benchmark", "size"]) getEl(`panel-${view}`).hidden = true;
+    for (const view of CHART_VIEWS) getEl(`panel-${view}`).hidden = true;
   }
 }
 

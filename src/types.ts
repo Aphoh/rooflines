@@ -118,6 +118,8 @@ export interface ArtificialAnalysisBenchmark {
   intelligenceIndex?: number;
   codingIndex?: number;
   mathIndex?: number;
+  /** USD to run the Artificial Analysis Intelligence Index benchmark suite. */
+  totalSuiteCostUsd?: number;
   priceBlendedUsdPer1MTokens?: number;
   priceInputUsdPer1MTokens?: number;
   priceOutputUsdPer1MTokens?: number;

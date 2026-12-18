@@ -12,6 +12,8 @@ The app is built from TypeScript and generated JSON. It can optionally pull Arti
 - B200, B300, GB200, GB300, and VR200 hardware presets, with configurable attention DP
 - Session capacity in GPU HBM (G1) and host DRAM (G2), after accounting for checkpoint weights in HBM
 - Intelligence vs G1/G2 session capacity scatter plot using cached Artificial Analysis data
+- Cost tab with Intelligence Index suite cost (USD) vs G1/G2 sessions, active parameters, and total parameters
+- Pareto frontiers favor lower cost and either more sessions or a smaller parameter footprint; missing costs are not estimated
 - Typst-backed posts compiled into static HTML under `dist/posts/`
 
 ## Build

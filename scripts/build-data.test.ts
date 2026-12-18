@@ -23,6 +23,7 @@ test("maps Free API benchmarks without borrowing performance from a different re
           name: "Ling 3.1 Flash 1019",
           slug: "ling-3-1-flash",
           evaluations: { artificial_analysis_intelligence_index: 30 },
+          artificial_analysis_intelligence_index_cost: { total_cost: 2009.23, cost_per_task: { total_cost: 3.19 } },
           pricing: { price_1m_input_tokens: 0.3, price_1m_output_tokens: 0.9 },
           performance_v3: null,
         },
@@ -30,6 +31,7 @@ test("maps Free API benchmarks without borrowing performance from a different re
           id: "step",
           name: "Step 5 Preview",
           slug: "step-5-preview",
+          artificial_analysis_intelligence_index_cost: null,
           pricing: { price_1m_input_tokens: 1, price_1m_output_tokens: 2.7 },
           performance_v3: { mean_output_tokens_per_second: 110, mean_time_to_first_token_seconds: 5.39 },
         },
@@ -44,6 +46,8 @@ test("maps Free API benchmarks without borrowing performance from a different re
     const [ling, step] = dataset.models.map((model) => model.artificialAnalysis);
     expect(ling?.id).toBe("ling-1019");
     expect(ling?.intelligenceIndex).toBe(30);
+    expect(ling?.totalSuiteCostUsd).toBe(2009.23);
+    expect(step?.totalSuiteCostUsd).toBeUndefined();
     expect(ling?.priceBlendedUsdPer1MTokens).toBeCloseTo(0.45);
     expect(ling?.meanOutputTokensPerSecond).toBeUndefined();
     expect(ling?.meanTimeToFirstTokenSeconds).toBeUndefined();
