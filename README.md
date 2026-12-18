@@ -14,6 +14,7 @@ The app is built from TypeScript and generated JSON. It can optionally pull Arti
 - Intelligence vs G1/G2 session capacity scatter plot using cached Artificial Analysis data
 - Cost tab compares Intelligence Index against total benchmark suite cost (USD), independent of hardware and context settings
 - Its Pareto frontier favors lower cost and higher intelligence; models missing either value are omitted, not estimated
+- A shared v5.1/v5.0 toggle switches both benchmark charts and the model data table, without mixing suites
 - Typst-backed posts compiled into static HTML under `dist/posts/`
 
 ## Build
@@ -44,6 +45,14 @@ bun run build
 ```
 
 `bun run fetch-aa` writes `data/aa-cache.json`. The static app reads only the normalized benchmark fields emitted into `dist/data/models.json`.
+
+`data/aa-cache-v5.0.json` is the unchanged v5.0 snapshot from commit
+`32df33dc16c55ddfbd760dcc25744a2655547ca2` (before the v5.1 refresh in PR #12).
+It is deliberately not overwritten by `fetch-aa`. The build checks each cache's
+`intelligence_index_version` and emits separate `artificialAnalysisByVersion`
+records for both models and snapshot metadata. Missing scores, costs, or models
+remain unavailable in that version; unversioned manual fallbacks are not used.
+If the API advances to another suite, the build fails rather than labeling it v5.1.
 
 ## Local Development
 
