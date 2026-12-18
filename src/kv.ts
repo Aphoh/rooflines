@@ -555,6 +555,7 @@ export function estimateAttentionParamsB(rawConfig: ModelArchitecture): number {
     Array<LayerType>(config.num_hidden_layers ?? 0).fill("full_attention");
 
   const params = layerTypes.reduce((total, layer) => {
+    if (layer === "linear_attention") return total + (config.linear_attention_params_per_layer ?? 0);
     if (layer !== "full_attention" && layer !== "sliding_attention") return total;
     const sliding = layer === "sliding_attention";
     const qHeads = (sliding ? config.swa_num_attention_heads : undefined) ?? heads;

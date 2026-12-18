@@ -1797,6 +1797,7 @@
       "index_head_dim": 128,
       "index_n_heads": 4,
       "index_topk": 2048,
+      "linear_attention_params_per_layer": 33718464,
       "layer_pattern": {
         "sequence": [
           "linear_attention",
@@ -2156,6 +2157,7 @@
         ],
         "repeat": 7
       },
+      "linear_attention_params_per_layer": 63049888,
       "linear_state_per_layer": 2170880,
       "total_params_b": 124,
       "active_params_b": 5.5

@@ -459,6 +459,17 @@ describe("KV cache math", () => {
       .toBe(6301679616);
   });
 
+  test.each([
+    ["Qwen4-35B-A3B", 1.2002976, 2400595200],
+    ["Ling-3.2-Air", 2.429928928, 2429928928],
+  ])("counts replicated linear attention weights for %s", (name: string, paramsB: number, bytes: number) => {
+    const architecture = manualModels.find((model) => model.name === name)!
+      .architecture as ModelArchitecture;
+    expect(estimateAttentionParamsB(architecture)).toBe(paramsB);
+    expect(getCapacity(architecture, calculateKVCache(architecture), scenario)?.attentionWeightBytesPerGpu)
+      .toBe(bytes);
+  });
+
   test("counts sessions in both tiers only when the G1 weights fit and KV storage is nonzero", () => {
     const architecture = { total_params_b: 0, num_hidden_layers: 1, num_attention_heads: 1, head_dim: 512 };
     const result = calculateKVCache(architecture);
