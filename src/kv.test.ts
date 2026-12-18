@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { BYTES_PER_DTYPE, calculateKVCache, getCapacity, getKVCacheAtSeqLen } from "./kv";
+import { BYTES_PER_DTYPE, calculateKVCache, estimateAttentionParamsB, getCapacity, getKVCacheAtSeqLen } from "./kv";
 import type { ModelArchitecture } from "./types";
 
 describe("KV cache math", () => {
@@ -309,16 +309,14 @@ describe("KV cache math", () => {
       seqLen: 1000,
       gpuMemoryGB: 1,
       numGpus: 1,
-      kvDtype: "fp8",
-      weightDtype: "fp8",
+      cpuMemoryGBPerGpu: 0,
       memoryUtilization: 1,
     });
     const eightGpus = getCapacity(architecture, result, {
       seqLen: 1000,
       gpuMemoryGB: 1,
       numGpus: 8,
-      kvDtype: "fp8",
-      weightDtype: "fp8",
+      cpuMemoryGBPerGpu: 0,
       memoryUtilization: 1,
     });
 
@@ -338,12 +336,12 @@ describe("KV cache math", () => {
       seqLen: 1000,
       gpuMemoryGB: 16,
       numGpus: 2,
-      kvDtype: "fp8",
+      cpuMemoryGBPerGpu: 0,
       memoryUtilization: 1,
     } as const;
 
-    const nvfp4 = getCapacity(architecture, result, { ...scenario, weightDtype: "nvfp4" });
-    const fp16 = getCapacity(architecture, result, { ...scenario, weightDtype: "fp16" });
+    const nvfp4 = getCapacity({ ...architecture, weight_dtype: "nvfp4" }, result, scenario);
+    const fp16 = getCapacity({ ...architecture, weight_dtype: "fp16" }, result, scenario);
     expect(nvfp4?.weightBytesPerGpu).toBe(4.3025e9);
     expect(fp16?.weightBytesPerGpu).toBe(10.0625e9);
   });
@@ -355,6 +353,7 @@ describe("KV cache math", () => {
       num_key_value_heads: 1,
       head_dim: 500,
       total_params_b: 8,
+      weight_dtype: "fp8",
     };
     const result = calculateKVCache(architecture);
 
@@ -362,21 +361,79 @@ describe("KV cache math", () => {
       seqLen: 1000,
       gpuMemoryGB: 2,
       numGpus: 1,
-      kvDtype: "fp8",
-      weightDtype: "fp8",
+      cpuMemoryGBPerGpu: 0,
       memoryUtilization: 1,
     });
     const eightGpus = getCapacity(architecture, result, {
       seqLen: 1000,
       gpuMemoryGB: 2,
       numGpus: 8,
-      kvDtype: "fp8",
-      weightDtype: "fp8",
+      cpuMemoryGBPerGpu: 0,
       memoryUtilization: 1,
     });
 
     expect(oneGpu!.maxRequests).toBe(0);
     expect(eightGpus!.weightBytesPerGpu).toBe(1e9);
     expect(eightGpus!.maxRequests).toBeGreaterThan(0);
+  });
+
+  const scenario = { seqLen: 1024, gpuMemoryGB: 8, cpuMemoryGBPerGpu: 4, numGpus: 4, memoryUtilization: 0.75 };
+
+  test("uses measured checkpoint bytes when known, otherwise the checkpoint format", () => {
+    const architecture = { total_params_b: 10, weight_dtype: "mxfp4" } as const;
+    const result = calculateKVCache(architecture);
+    expect(getCapacity(architecture, result, scenario)?.weightBytesTotal).toBe(5.3e9);
+    expect(getCapacity({ ...architecture, checkpoint_weight_bytes: 5.5e9 }, result, scenario)?.weightBytesTotal).toBe(5.5e9);
+    expect(getCapacity({}, result, scenario)).toBeNull();
+  });
+
+  test("replicates attention projections at full DP but shards non-attention layers", () => {
+    const architecture: ModelArchitecture = {
+      hidden_size: 1024, num_attention_heads: 8, num_key_value_heads: 2, head_dim: 128,
+      layer_types: ["full_attention", "sliding_attention", "linear_attention", "mlp"],
+      total_params_b: 1, weight_dtype: "fp8",
+    };
+    const attentionBytes = 2 * 1024 * (2 * 1024 + 2 * 256);
+    expect(estimateAttentionParamsB(architecture)).toBe(attentionBytes / 1e9);
+    const result = calculateKVCache(architecture);
+    const sharded = getCapacity(architecture, result, { ...scenario, attentionDpSize: 1 })!;
+    const replicated = getCapacity(architecture, result, scenario)!;
+    expect(sharded.weightBytesPerGpu).toBe(1e9 / 4);
+    expect(sharded.attentionWeightBytesPerGpu).toBe(attentionBytes / 4);
+    expect(replicated.attentionWeightBytesPerGpu).toBe(attentionBytes);
+    expect(replicated.weightBytesPerGpu).toBe((1e9 - attentionBytes) / 4 + attentionBytes);
+  });
+
+  test("estimates low-rank MLA queries, KV and output projections", () => {
+    const architecture = {
+      num_hidden_layers: 2, hidden_size: 1024, num_attention_heads: 8, q_lora_rank: 128,
+      kv_lora_rank: 64, qk_nope_head_dim: 64, qk_rope_head_dim: 16, v_head_dim: 64,
+    };
+    expect(estimateAttentionParamsB(architecture)).toBe(
+      2 * (1024 * 128 + 128 * 8 * 80 + 1024 * 80 + 64 * 8 * 128 + 1024 * 8 * 64) / 1e9,
+    );
+  });
+
+  test("counts sessions in both tiers only when the G1 weights fit and KV storage is nonzero", () => {
+    const architecture = { total_params_b: 0, num_hidden_layers: 1, num_attention_heads: 1, head_dim: 512 };
+    const result = calculateKVCache(architecture);
+    const capacity = getCapacity(architecture, result, scenario)!;
+    expect(capacity.maxSessionsG1).toBe(24576);
+    expect(capacity.maxSessionsG1G2).toBe(36864);
+    expect(getCapacity({ ...architecture, total_params_b: 80 }, result, scenario)?.maxSessionsG1G2).toBe(0);
+    expect(getCapacity(architecture, result, { ...scenario, seqLen: 0 })?.maxSessionsG1G2).toBe(0);
+  });
+
+  test("uses native FP4 cache without reducing separately accounted index bytes", () => {
+    const architecture = {
+      total_params_b: 0, num_hidden_layers: 1, num_key_value_heads: 2, head_dim: 64,
+      kv_dtype: "fp4", nsa_index_bytes_per_layer: 8,
+    } as const;
+    const result = calculateKVCache(architecture);
+    expect(result.nativeKvDtype).toBe("fp4");
+    expect(result.fp4).toBe(136);
+    expect(result.fp8).toBe(264);
+    expect(getCapacity(architecture, result, scenario)?.kvBytesPerRequestTotal).toBe(136 * scenario.seqLen);
+    expect(calculateKVCache({}).nativeKvDtype).toBe("fp8");
   });
 });

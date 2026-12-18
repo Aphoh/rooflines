@@ -8,8 +8,8 @@ import type {
   WeightDtype,
 } from "./types";
 
-export const BYTES_PER_DTYPE: Record<KvDtype, number> = { bf16: 2, fp8: 1 };
-export const WEIGHT_BYTES: Record<WeightDtype, number> = { fp16: 2, fp8: 1, nvfp4: 0.56 };
+export const BYTES_PER_DTYPE: Record<KvDtype, number> = { bf16: 2, fp8: 1, fp4: 0.5 };
+export const WEIGHT_BYTES: Record<WeightDtype, number> = { fp16: 2, bf16: 2, fp8: 1, nvfp4: 0.56, mxfp4: 0.53 };
 
 const MLA_ARCHITECTURES = new Set([
   "DeepseekV4ForCausalLM",
@@ -215,10 +215,11 @@ function calculateDeepSeekV4KVCache(config: ModelArchitecture): KvCacheResult {
   const fp8 = mainCacheBytesPerToken + indexerCacheBytesPerToken;
 
   return {
-    // vLLM DeepSeek V4 currently forces fp8_ds_mla KV storage, so BF16 and FP8
-    // scenarios use the same physical cache budget here.
+    // vLLM DeepSeek V4 forces fp8_ds_mla KV storage.
     bf16: fp8,
     fp8,
+    fp4: fp8,
+    nativeKvDtype: "fp8",
     useMLA: true,
     slidingWindow: null,
     numLayers,
@@ -267,14 +268,19 @@ function calculateGemma4KVCache(config: ModelArchitecture): KvCacheResult {
 
   const fullLayerBf16 = fullKVHeads * (fullHeadDim + fullVHeadDim) * BYTES_PER_DTYPE.bf16;
   const fullLayerFp8 = fullKVHeads * (fullHeadDim + fullVHeadDim) * BYTES_PER_DTYPE.fp8;
+  const fullLayerFp4 = fullKVHeads * (fullHeadDim + fullVHeadDim) * BYTES_PER_DTYPE.fp4;
   const slidingLayerBf16 =
     slidingKVHeads * (slidingHeadDim + slidingVHeadDim) * BYTES_PER_DTYPE.bf16;
   const slidingLayerFp8 =
     slidingKVHeads * (slidingHeadDim + slidingVHeadDim) * BYTES_PER_DTYPE.fp8;
+  const slidingLayerFp4 =
+    slidingKVHeads * (slidingHeadDim + slidingVHeadDim) * BYTES_PER_DTYPE.fp4;
 
   return {
     bf16: numFullLayers * fullLayerBf16 + numSlidingLayers * slidingLayerBf16,
     fp8: numFullLayers * fullLayerFp8 + numSlidingLayers * slidingLayerFp8,
+    fp4: numFullLayers * fullLayerFp4 + numSlidingLayers * slidingLayerFp4,
+    nativeKvDtype: config.kv_dtype ?? "fp8",
     useMLA: false,
     slidingWindow: getSlidingWindow(config),
     numLayers,
@@ -290,8 +296,8 @@ function calculateGemma4KVCache(config: ModelArchitecture): KvCacheResult {
     maxCtx: config.max_position_embeddings || 262144,
     fixedPerRequest: 0,
     perLayerKVBytes: {
-      full: { bf16: fullLayerBf16, fp8: fullLayerFp8 },
-      sliding: { bf16: slidingLayerBf16, fp8: slidingLayerFp8 },
+      full: { bf16: fullLayerBf16, fp8: fullLayerFp8, fp4: fullLayerFp4 },
+      sliding: { bf16: slidingLayerBf16, fp8: slidingLayerFp8, fp4: slidingLayerFp4 },
     },
   };
 }
@@ -320,15 +326,19 @@ function calculateMiniMaxM3KVCache(config: ModelArchitecture): KvCacheResult {
   const mainCacheBytesPerToken = {
     bf16: mainElementsPerToken * BYTES_PER_DTYPE.bf16,
     fp8: mainElementsPerToken * BYTES_PER_DTYPE.fp8,
+    fp4: mainElementsPerToken * BYTES_PER_DTYPE.fp4,
   };
   const indexCacheBytesPerToken = {
     bf16: indexElementsPerToken * BYTES_PER_DTYPE.bf16,
     fp8: indexElementsPerToken * BYTES_PER_DTYPE.fp8,
+    fp4: indexElementsPerToken * BYTES_PER_DTYPE.fp4,
   };
 
   return {
     bf16: mainCacheBytesPerToken.bf16 + indexCacheBytesPerToken.bf16,
     fp8: mainCacheBytesPerToken.fp8 + indexCacheBytesPerToken.fp8,
+    fp4: mainCacheBytesPerToken.fp4 + indexCacheBytesPerToken.fp4,
+    nativeKvDtype: config.kv_dtype ?? "fp8",
     useMLA: false,
     useMSA: true,
     slidingWindow: null,
@@ -374,7 +384,7 @@ function getLinearStatePerLayer(
   dtype: KvDtype,
 ): number | undefined {
   const explicit =
-    dtype === "fp8" ? config.linear_state_per_layer_fp8 : config.linear_state_per_layer_bf16;
+    dtype === "bf16" ? config.linear_state_per_layer_bf16 : config.linear_state_per_layer_fp8;
   if (explicit !== undefined) return explicit;
   if (config.linear_state_per_layer !== undefined) return config.linear_state_per_layer;
   if (isNemotronH(config)) return calculateMamba2StateBytesPerLayer(config, BYTES_PER_DTYPE[dtype]);
@@ -397,6 +407,7 @@ export function calculateKVCache(rawConfig: ModelArchitecture): KvCacheResult {
 
   let bf16: number;
   let fp8: number;
+  let fp4: number;
   let kvHeads: number;
   let headDim: number;
   let vHeadDim: number;
@@ -421,6 +432,7 @@ export function calculateKVCache(rawConfig: ModelArchitecture): KvCacheResult {
     const mlaCacheDtype = config.mla_kv_dtype;
     bf16 = tokenKVLayers * latentDim * BYTES_PER_DTYPE[mlaCacheDtype || "bf16"];
     fp8 = tokenKVLayers * latentDim * BYTES_PER_DTYPE[mlaCacheDtype || "fp8"];
+    fp4 = tokenKVLayers * latentDim * BYTES_PER_DTYPE[mlaCacheDtype || "fp4"];
     kvHeads = 1;
     headDim = latentDim;
     vHeadDim = latentDim;
@@ -433,15 +445,18 @@ export function calculateKVCache(rawConfig: ModelArchitecture): KvCacheResult {
     vHeadDim = config.v_head_dim || headDim;
     bf16 = tokenKVLayers * numKVHeads * (headDim + vHeadDim) * BYTES_PER_DTYPE.bf16;
     fp8 = tokenKVLayers * numKVHeads * (headDim + vHeadDim) * BYTES_PER_DTYPE.fp8;
+    fp4 = tokenKVLayers * numKVHeads * (headDim + vHeadDim) * BYTES_PER_DTYPE.fp4;
     kvHeads = numKVHeads;
   }
 
   const nsaIndexBytes = config.nsa_index_bytes_per_layer || 0;
   bf16 += numLayers * nsaIndexBytes;
   fp8 += numLayers * nsaIndexBytes;
+  fp4 += numLayers * nsaIndexBytes;
 
   const fixedPerLayerBf16 = getLinearStatePerLayer(config, "bf16");
   const fixedPerLayerFp8 = getLinearStatePerLayer(config, "fp8");
+  const fixedPerLayerFp4 = getLinearStatePerLayer(config, "fp4");
   if (cacheProfile) {
     bf16 = cacheProfile.segments.reduce(
       (total, segment) => total + segment.bytesPerState.bf16 / (segment.tokensPerState ?? 1),
@@ -451,12 +466,17 @@ export function calculateKVCache(rawConfig: ModelArchitecture): KvCacheResult {
       (total, segment) => total + segment.bytesPerState.fp8 / (segment.tokensPerState ?? 1),
       0,
     );
+    fp4 = cacheProfile.segments.reduce(
+      (total, segment) => total + (segment.bytesPerState.fp4 ?? segment.bytesPerState.fp8) / (segment.tokensPerState ?? 1),
+      0,
+    );
   }
   const fixedPerRequestByDtype =
     cacheProfile ? cacheProfile.fixedBytes : numLinearLayers > 0
       ? {
           bf16: fixedPerLayerBf16 !== undefined ? numLinearLayers * fixedPerLayerBf16 : 0,
           fp8: fixedPerLayerFp8 !== undefined ? numLinearLayers * fixedPerLayerFp8 : 0,
+          fp4: fixedPerLayerFp4 !== undefined ? numLinearLayers * fixedPerLayerFp4 : 0,
         }
       : undefined;
   const fixedPerRequest = fixedPerRequestByDtype?.fp8 ?? fixedPerRequestByDtype?.bf16 ?? 0;
@@ -464,6 +484,8 @@ export function calculateKVCache(rawConfig: ModelArchitecture): KvCacheResult {
   return {
     bf16,
     fp8,
+    fp4,
+    nativeKvDtype: config.kv_dtype ?? (config.mla_kv_dtype === "fp4" ? "fp4" : "fp8"),
     useMLA,
     slidingWindow,
     numLayers,
@@ -494,7 +516,8 @@ export function getKVCacheAtSeqLen(result: KvCacheResult, seqLen: number, dtype:
   if (result.cacheProfile) {
     return result.cacheProfile.segments.reduce((bytes, segment) => {
       const tokens = Math.min(seqLen, segment.window ?? seqLen);
-      return bytes + Math.ceil(tokens / (segment.tokensPerState ?? 1)) * segment.bytesPerState[dtype];
+      return bytes + Math.ceil(tokens / (segment.tokensPerState ?? 1)) *
+        (segment.bytesPerState[dtype] ?? segment.bytesPerState.fp8);
     }, fixed);
   }
 
@@ -512,11 +535,49 @@ export function getKVCacheAtSeqLen(result: KvCacheResult, seqLen: number, dtype:
     return slidingContrib + fullContrib + fixed;
   }
 
-  const bytesPerToken = dtype === "fp8" ? result.fp8 : result.bf16;
+  const bytesPerToken = result[dtype];
   if (result.slidingWindow && seqLen > result.slidingWindow) {
     return bytesPerToken * result.slidingWindow + fixed;
   }
   return bytesPerToken * seqLen + fixed;
+}
+
+export function estimateAttentionParamsB(rawConfig: ModelArchitecture): number {
+  const config = expandLayerPattern(rawConfig);
+  const hidden = config.hidden_size;
+  const heads = config.num_attention_heads;
+  if (!hidden || !heads) return 0;
+  const headDim = config.head_dim || hidden / heads;
+  const layerTypes = config.layer_types ??
+    Array<LayerType>(config.num_hidden_layers ?? 0).fill("full_attention");
+
+  const params = layerTypes.reduce((total, layer) => {
+    if (layer !== "full_attention" && layer !== "sliding_attention") return total;
+    const qRank = config.q_lora_rank;
+    if ((isDeepSeekV4(config) || config.model_type === "deepseek_v41_text") && qRank && config.o_lora_rank) {
+      return total + hidden * (qRank + headDim) + qRank * heads * headDim +
+        config.o_lora_rank * (heads * headDim + hidden * (config.o_groups ?? 1));
+    }
+    if (isMLA(config)) {
+      const ropeDim = config.qk_rope_head_dim ?? 64;
+      const nopeDim = config.qk_nope_head_dim ?? headDim;
+      const valueDim = config.v_head_dim ?? headDim;
+      const kvRank = config.kv_lora_rank ?? 512;
+      const query = qRank ? hidden * qRank + qRank * heads * (nopeDim + ropeDim)
+        : hidden * heads * (nopeDim + ropeDim);
+      return total + query + hidden * (kvRank + ropeDim) +
+        kvRank * heads * (nopeDim + valueDim) + hidden * heads * valueDim;
+    }
+    const sliding = layer === "sliding_attention";
+    const qHeads = (sliding ? config.swa_num_attention_heads : undefined) ?? heads;
+    const kvHeads = (sliding ? config.swa_num_key_value_heads : config.num_global_key_value_heads) ??
+      config.num_key_value_heads ?? qHeads;
+    const kDim = (sliding ? config.swa_head_dim : config.global_head_dim) ?? headDim;
+    const vDim = (sliding ? config.swa_v_head_dim : undefined) ?? config.v_head_dim ?? kDim;
+    const kvProjection = kvHeads * (kDim + (!sliding && config.attention_k_eq_v ? 0 : vDim));
+    return total + hidden * (qHeads * (kDim + vDim) + kvProjection);
+  }, 0);
+  return params / 1e9;
 }
 
 export function getCapacity(
@@ -524,31 +585,46 @@ export function getCapacity(
   result: KvCacheResult,
   scenario: CapacityScenario,
 ): CapacityResult | null {
-  if (config.total_params_b === undefined) return null;
+  if (config.total_params_b === undefined && config.checkpoint_weight_bytes === undefined) return null;
 
   const numGpus = Math.max(1, scenario.numGpus);
   const gpuMemoryBytes = scenario.gpuMemoryGB * 1024 ** 3;
   const usableGpuMemoryBytes = gpuMemoryBytes * scenario.memoryUtilization;
+  const dp = Math.min(numGpus, Math.max(1, scenario.attentionDpSize ?? numGpus));
+  const tp = numGpus / dp;
   const fixedWeights = config.fixed_weight_storage;
-  const quantizableParamsB = config.total_params_b - (fixedWeights?.params_b ?? 0);
+  const quantizableParamsB = (config.total_params_b ?? 0) - (fixedWeights?.params_b ?? 0);
+  const weightDtype = config.weight_dtype ?? "nvfp4";
   const weightBytesTotal =
-    quantizableParamsB * 1e9 * WEIGHT_BYTES[scenario.weightDtype] + (fixedWeights?.bytes ?? 0);
-  const weightBytesPerGpu = weightBytesTotal / numGpus;
-  const kvBytesPerRequestTotal = getKVCacheAtSeqLen(result, scenario.seqLen, scenario.kvDtype);
+    config.checkpoint_weight_bytes ??
+    (quantizableParamsB * 1e9 * WEIGHT_BYTES[weightDtype] + (fixedWeights?.bytes ?? 0));
+  const attentionWeightBytes = Math.min(weightBytesTotal,
+    estimateAttentionParamsB(config) * 1e9 * WEIGHT_BYTES[config.attention_weight_dtype ?? weightDtype]);
+  const attentionWeightBytesPerGpu = attentionWeightBytes / tp;
+  const weightBytesPerGpu = dp === 1 ? weightBytesTotal / numGpus :
+    (weightBytesTotal - attentionWeightBytes) / numGpus + attentionWeightBytesPerGpu;
+  const kvBytesPerRequestTotal = getKVCacheAtSeqLen(result, scenario.seqLen, result.nativeKvDtype);
   const kvBytesPerRequestPerGpu = kvBytesPerRequestTotal / numGpus;
   const availableBytesPerGpu = Math.max(0, usableGpuMemoryBytes - weightBytesPerGpu);
-  const maxRequests =
-    kvBytesPerRequestPerGpu > 0 ? Math.floor(availableBytesPerGpu / kvBytesPerRequestPerGpu) : 0;
+  const g2AvailableBytesPerGpu = scenario.cpuMemoryGBPerGpu * 1024 ** 3 * scenario.memoryUtilization;
+  const storesSessions = weightBytesPerGpu <= usableGpuMemoryBytes && kvBytesPerRequestPerGpu > 0;
+  const maxSessionsG1 = storesSessions ? Math.floor(availableBytesPerGpu / kvBytesPerRequestPerGpu) : 0;
+  const maxSessionsG1G2 = storesSessions
+    ? Math.floor((availableBytesPerGpu + g2AvailableBytesPerGpu) / kvBytesPerRequestPerGpu) : 0;
 
   return {
-    maxRequests,
+    maxRequests: maxSessionsG1G2,
+    maxSessionsG1,
+    maxSessionsG1G2,
     gpuMemoryBytes,
     usableGpuMemoryBytes,
     weightBytesTotal,
     weightBytesPerGpu,
+    attentionWeightBytesPerGpu,
     kvBytesPerRequestTotal,
     kvBytesPerRequestPerGpu,
     availableBytesPerGpu,
+    g2AvailableBytesPerGpu,
   };
 }
 
