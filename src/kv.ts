@@ -383,9 +383,12 @@ function getLinearStatePerLayer(
 
 export function calculateKVCache(rawConfig: ModelArchitecture): KvCacheResult {
   const config = expandLayerPattern(rawConfig);
-  if (isDeepSeekV4(config)) return calculateDeepSeekV4KVCache(config);
-  if (isGemma4(config)) return calculateGemma4KVCache(config);
-  if (isMiniMaxM3(config)) return calculateMiniMaxM3KVCache(config);
+  const cacheProfile = config.cache_profile;
+  if (!cacheProfile) {
+    if (isDeepSeekV4(config)) return calculateDeepSeekV4KVCache(config);
+    if (isGemma4(config)) return calculateGemma4KVCache(config);
+    if (isMiniMaxM3(config)) return calculateMiniMaxM3KVCache(config);
+  }
 
   const numLayers = config.num_hidden_layers || 32;
   const useMLA = isMLA(config);
@@ -413,7 +416,7 @@ export function calculateKVCache(rawConfig: ModelArchitecture): KvCacheResult {
 
   if (useMLA) {
     const kvLoraRank = config.kv_lora_rank || 512;
-    const qkRopeHeadDim = config.qk_rope_head_dim || 64;
+    const qkRopeHeadDim = config.qk_rope_head_dim ?? 64;
     const latentDim = kvLoraRank + qkRopeHeadDim;
     const mlaCacheDtype = config.mla_kv_dtype;
     bf16 = tokenKVLayers * latentDim * BYTES_PER_DTYPE[mlaCacheDtype || "bf16"];
@@ -439,8 +442,18 @@ export function calculateKVCache(rawConfig: ModelArchitecture): KvCacheResult {
 
   const fixedPerLayerBf16 = getLinearStatePerLayer(config, "bf16");
   const fixedPerLayerFp8 = getLinearStatePerLayer(config, "fp8");
+  if (cacheProfile) {
+    bf16 = cacheProfile.segments.reduce(
+      (total, segment) => total + segment.bytesPerState.bf16 / (segment.tokensPerState ?? 1),
+      0,
+    );
+    fp8 = cacheProfile.segments.reduce(
+      (total, segment) => total + segment.bytesPerState.fp8 / (segment.tokensPerState ?? 1),
+      0,
+    );
+  }
   const fixedPerRequestByDtype =
-    numLinearLayers > 0
+    cacheProfile ? cacheProfile.fixedBytes : numLinearLayers > 0
       ? {
           bf16: fixedPerLayerBf16 !== undefined ? numLinearLayers * fixedPerLayerBf16 : 0,
           fp8: fixedPerLayerFp8 !== undefined ? numLinearLayers * fixedPerLayerFp8 : 0,
@@ -466,6 +479,7 @@ export function calculateKVCache(rawConfig: ModelArchitecture): KvCacheResult {
     maxCtx: config.max_position_embeddings || 32768,
     fixedPerRequest,
     fixedPerRequestByDtype,
+    cacheProfile,
   };
 }
 
@@ -476,6 +490,13 @@ function getFixedPerRequest(result: KvCacheResult, dtype: KvDtype): number {
 export function getKVCacheAtSeqLen(result: KvCacheResult, seqLen: number, dtype: KvDtype): number {
   const bytesPerElement = BYTES_PER_DTYPE[dtype];
   const fixed = getFixedPerRequest(result, dtype);
+
+  if (result.cacheProfile) {
+    return result.cacheProfile.segments.reduce((bytes, segment) => {
+      const tokens = Math.min(seqLen, segment.window ?? seqLen);
+      return bytes + Math.ceil(tokens / (segment.tokensPerState ?? 1)) * segment.bytesPerState[dtype];
+    }, fixed);
+  }
 
   if (result.hasHybrid && result.slidingWindow) {
     const uniformBytesPerLayerPerToken =
@@ -508,7 +529,10 @@ export function getCapacity(
   const numGpus = Math.max(1, scenario.numGpus);
   const gpuMemoryBytes = scenario.gpuMemoryGB * 1024 ** 3;
   const usableGpuMemoryBytes = gpuMemoryBytes * scenario.memoryUtilization;
-  const weightBytesTotal = config.total_params_b * 1e9 * WEIGHT_BYTES[scenario.weightDtype];
+  const fixedWeights = config.fixed_weight_storage;
+  const quantizableParamsB = config.total_params_b - (fixedWeights?.params_b ?? 0);
+  const weightBytesTotal =
+    quantizableParamsB * 1e9 * WEIGHT_BYTES[scenario.weightDtype] + (fixedWeights?.bytes ?? 0);
   const weightBytesPerGpu = weightBytesTotal / numGpus;
   const kvBytesPerRequestTotal = getKVCacheAtSeqLen(result, scenario.seqLen, scenario.kvDtype);
   const kvBytesPerRequestPerGpu = kvBytesPerRequestTotal / numGpus;

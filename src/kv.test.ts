@@ -3,6 +3,27 @@ import { BYTES_PER_DTYPE, calculateKVCache, getCapacity, getKVCacheAtSeqLen } fr
 import type { ModelArchitecture } from "./types";
 
 describe("KV cache math", () => {
+  test("accounts for paged compressed, sliding, and fixed cache state independently", () => {
+    const result = calculateKVCache({
+      num_hidden_layers: 3,
+      layer_types: ["full_attention", "sliding_attention", "linear_attention"],
+      sliding_window: 8,
+      cache_profile: {
+        segments: [
+          { bytesPerState: { bf16: 80, fp8: 40 } },
+          { bytesPerState: { bf16: 20, fp8: 10 }, window: 8 },
+          { bytesPerState: { bf16: 12, fp8: 12 }, tokensPerState: 4 },
+        ],
+        fixedBytes: { bf16: 100, fp8: 100 },
+      },
+    });
+
+    expect(result.bf16).toBe(103);
+    expect(result.fp8).toBe(53);
+    expect(getKVCacheAtSeqLen(result, 7, "bf16")).toBe(824);
+    expect(getKVCacheAtSeqLen(result, 9, "fp8")).toBe(576);
+  });
+
   test("calculates MLA bytes per token", () => {
     const result = calculateKVCache({
       architectures: ["DeepseekV3ForCausalLM"],
@@ -305,6 +326,26 @@ describe("KV cache math", () => {
     expect(eightGpus).not.toBeNull();
     expect(eightGpus!.kvBytesPerRequestPerGpu).toBe(oneGpu!.kvBytesPerRequestTotal / 8);
     expect(eightGpus!.maxRequests).toBeGreaterThanOrEqual(oneGpu!.maxRequests * 8);
+  });
+
+  test("shards fixed-format weights without applying the selected weight precision to them", () => {
+    const architecture: ModelArchitecture = {
+      total_params_b: 12,
+      fixed_weight_storage: { params_b: 4, bytes: 4.125e9 },
+    };
+    const result = calculateKVCache(architecture);
+    const scenario = {
+      seqLen: 1000,
+      gpuMemoryGB: 16,
+      numGpus: 2,
+      kvDtype: "fp8",
+      memoryUtilization: 1,
+    } as const;
+
+    const nvfp4 = getCapacity(architecture, result, { ...scenario, weightDtype: "nvfp4" });
+    const fp16 = getCapacity(architecture, result, { ...scenario, weightDtype: "fp16" });
+    expect(nvfp4?.weightBytesPerGpu).toBe(4.3025e9);
+    expect(fp16?.weightBytesPerGpu).toBe(10.0625e9);
   });
 
   test("weight sharding can make a model fit when one GPU cannot hold weights", () => {
