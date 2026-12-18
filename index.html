@@ -59,8 +59,8 @@
     <main id="main" tabindex="-1">
       <section class="analysis" aria-label="Model comparison">
         <div class="tabs" role="tablist" aria-label="Chart view">
-          <button type="button" class="tab" id="tab-footprint" role="tab" aria-controls="panel-footprint" aria-selected="true" data-view="footprint">KV footprint</button>
-          <button type="button" class="tab" id="tab-benchmark" role="tab" aria-controls="panel-benchmark" aria-selected="false" tabindex="-1" data-view="benchmark">Intelligence × capacity</button>
+          <button type="button" class="tab" id="tab-benchmark" role="tab" aria-controls="panel-benchmark" aria-selected="true" data-view="benchmark">Intelligence × capacity</button>
+          <button type="button" class="tab" id="tab-footprint" role="tab" aria-controls="panel-footprint" aria-selected="false" tabindex="-1" data-view="footprint">KV footprint</button>
           <button type="button" class="tab" id="tab-cost" role="tab" aria-controls="panel-cost" aria-selected="false" tabindex="-1" data-view="cost">Cost</button>
         </div>
         <div class="filters">
@@ -70,13 +70,13 @@
           <button type="button" class="text-btn" id="clear-filters" hidden>Clear filters</button>
         </div>
         <div class="empty-state" id="no-results" hidden>No models match these filters. Try another name or architecture.</div>
-        <div class="chart-panel" id="panel-footprint" role="tabpanel" aria-labelledby="tab-footprint">
+        <div class="chart-panel" id="panel-footprint" role="tabpanel" aria-labelledby="tab-footprint" hidden>
           <div class="panel-heading"><div><h2>Less cache. More headroom.</h2><p>Effective KV-cache bytes per token at 100K context. Lower is smaller.</p></div><div class="chart-actions"><label class="check"><input type="checkbox" id="log-scale">Log scale</label><button type="button" class="download-btn" data-download-canvas="barChart" data-download-filename="kv-footprint" data-download-title="Effective KV-cache bytes per token at 100K">Export PNG ↗</button></div></div>
           <div class="legend" aria-label="Attention architecture colors"><span><i class="dot mla"></i>MLA / DSV4</span><span><i class="dot hybrid"></i>Hybrid linear</span><span><i class="dot swa"></i>Sliding window</span><span><i class="dot msa"></i>MSA</span><span><i class="dot"></i>MHA</span></div>
           <div class="chart-container"><canvas id="barChart" role="img" aria-label="Models ranked by effective KV-cache bytes per token. Exact values are in the model details table below."></canvas></div>
           <div class="chart-caption"><span>Includes fixed recurrent state and bounded sliding caches.</span><span id="footprint-caption">FP8 or native FP4 KV · 100K reference context</span></div>
         </div>
-        <div class="chart-panel" id="panel-benchmark" role="tabpanel" aria-labelledby="tab-benchmark" hidden>
+        <div class="chart-panel" id="panel-benchmark" role="tabpanel" aria-labelledby="tab-benchmark">
           <div class="panel-heading"><div><h2>Intelligence meets memory capacity.</h2><p>Compare intelligence with the number of sessions G1 and G2 can store.</p></div><div class="chart-actions"><label class="check"><input type="checkbox" class="point-label-toggle" checked>Model labels</label><button type="button" class="download-btn" data-download-canvas="benchmarkChart" data-download-filename="intelligence-vs-capacity" data-download-title="Intelligence vs maximum sessions stored in G1/G2">Export PNG ↗</button></div></div>
           <p id="benchmark-status" class="status" role="status"></p>
           <div id="benchmark-empty" class="empty-state" hidden></div>
