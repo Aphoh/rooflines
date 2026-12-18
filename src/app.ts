@@ -40,7 +40,7 @@ const HARDWARE_PRESETS = {
   B300: { numGpus: 8, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 256 },
   GB200: { numGpus: 72, gpuMemoryGB: 192, cpuMemoryGBPerGpu: 240 },
   GB300: { numGpus: 72, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 240 },
-  VR200: { numGpus: 72, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 750 },
+  VR200: { numGpus: 72, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 384 },
 } as const satisfies Record<string, Pick<CapacityScenario, "numGpus" | "gpuMemoryGB" | "cpuMemoryGBPerGpu">>;
 let attentionDpOptions = [1, 2, 4, 8];
 
