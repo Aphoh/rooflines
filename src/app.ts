@@ -164,9 +164,11 @@ function heatColorInverse(value: number, min: number, max: number): string {
   return heatColor(1 / value, 1 / max, 1 / min);
 }
 
+const WHALE = "M1 5c3 0 4 1 5 3 2-3 5-4 8-4 4 0 6 2 6 5 0 4-4 6-9 6-4 0-7-2-8-5C1 9 0 7 1 5Z M17 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z";
+const whalePath = new Path2D(WHALE);
+
 function shortModelLabel(name: string): string {
   if (name.startsWith("DeepSeek-")) return `🐋${name.slice("DeepSeek-".length).toLowerCase()}`;
-  if (name.startsWith("Kimi-")) return `🌙${name.slice("Kimi-".length).toLowerCase()}`;
   return name.replace(/^Mistral-/, "M-").replace(/^MiniMax-/, "MM-");
 }
 
@@ -184,7 +186,10 @@ function pointLabelPlugin(pluginId: string) {
       ctx.textBaseline = "middle";
       elements.forEach((element: { x: number; y: number }, index: number) => {
         const label = shortModelLabel(chart.data.datasets[0].data[index].name);
-        const width = ctx.measureText(label).width + 10, height = 17;
+        const whale = label.startsWith("🐋");
+        const text = whale ? label.slice("🐋".length) : label;
+        const iconWidth = whale ? 14 : 0;
+        const width = ctx.measureText(text).width + iconWidth + 10, height = 17;
         const candidates: typeof placed = [];
         for (const radius of [18, 30, 42, 56, 72, 90, 108, 126]) {
           for (let angle = 0; angle < 8; angle += 1) {
@@ -215,8 +220,16 @@ function pointLabelPlugin(pluginId: string) {
         ctx.stroke();
         ctx.fillStyle = "#fff";
         ctx.fillRect(box.x, box.y, width, height);
+        if (whale) {
+          ctx.save();
+          ctx.translate(box.x + 5, box.y + 3);
+          ctx.scale(0.6, 0.6);
+          ctx.fillStyle = "#347e9e";
+          ctx.fill(whalePath, "evenodd");
+          ctx.restore();
+        }
         ctx.fillStyle = "#394940";
-        ctx.fillText(label, box.x + width / 2, box.y + height / 2);
+        ctx.fillText(text, box.x + (width + iconWidth) / 2, box.y + height / 2);
       });
       ctx.restore();
     },
@@ -226,7 +239,10 @@ function pointLabelPlugin(pluginId: string) {
 function renderModelKey(id: string, models: ViewModel[]): void {
   getEl(id).innerHTML = models.map((model) => {
     const label = shortModelLabel(model.name);
-    return `<li><strong style="color:${modelColor(model)}">${escapeHtml(label)}</strong>${
+    const name = label.startsWith("🐋")
+      ? `<svg width="13" height="10" viewBox="0 0 21 16" aria-hidden="true"><path fill="#347e9e" fill-rule="evenodd" d="${WHALE}"/></svg>${escapeHtml(label.slice("🐋".length))}`
+      : escapeHtml(label);
+    return `<li><strong style="color:${modelColor(model)}">${name}</strong>${
       label === model.name ? "" : `<span>→ ${escapeHtml(model.name)}</span>`
     }</li>`;
   }).join("");
