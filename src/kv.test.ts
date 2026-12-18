@@ -387,7 +387,7 @@ describe("KV cache math", () => {
     expect(getCapacity({}, result, scenario)).toBeNull();
   });
 
-  test("replicates attention projections at full DP but shards non-attention layers", () => {
+  test("keeps attention projections unsharded at every DP size", () => {
     const architecture: ModelArchitecture = {
       hidden_size: 1024, num_attention_heads: 8, num_key_value_heads: 2, head_dim: 128,
       layer_types: ["full_attention", "sliding_attention", "linear_attention", "mlp"],
@@ -396,10 +396,10 @@ describe("KV cache math", () => {
     const attentionBytes = 2 * 1024 * (2 * 1024 + 2 * 256);
     expect(estimateAttentionParamsB(architecture)).toBe(attentionBytes / 1e9);
     const result = calculateKVCache(architecture);
-    const sharded = getCapacity(architecture, result, { ...scenario, attentionDpSize: 1 })!;
+    const singleGroup = getCapacity(architecture, result, { ...scenario, attentionDpSize: 1 })!;
     const replicated = getCapacity(architecture, result, scenario)!;
-    expect(sharded.weightBytesPerGpu).toBe(1e9 / 4);
-    expect(sharded.attentionWeightBytesPerGpu).toBe(attentionBytes / 4);
+    expect(singleGroup.weightBytesPerGpu).toBe((1e9 - attentionBytes) / 4 + attentionBytes);
+    expect(singleGroup.attentionWeightBytesPerGpu).toBe(attentionBytes);
     expect(replicated.attentionWeightBytesPerGpu).toBe(attentionBytes);
     expect(replicated.weightBytesPerGpu).toBe((1e9 - attentionBytes) / 4 + attentionBytes);
   });

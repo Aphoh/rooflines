@@ -600,8 +600,8 @@ export function getCapacity(
     (quantizableParamsB * 1e9 * WEIGHT_BYTES[weightDtype] + (fixedWeights?.bytes ?? 0));
   const attentionWeightBytes = Math.min(weightBytesTotal,
     estimateAttentionParamsB(config) * 1e9 * WEIGHT_BYTES[config.attention_weight_dtype ?? weightDtype]);
-  const attentionWeightBytesPerGpu = attentionWeightBytes / tp;
-  const weightBytesPerGpu = dp === 1 ? weightBytesTotal / numGpus :
+  const attentionWeightBytesPerGpu = attentionWeightBytes;
+  const weightBytesPerGpu =
     (weightBytesTotal - attentionWeightBytes) / numGpus + attentionWeightBytesPerGpu;
   const kvBytesPerRequestTotal = getKVCacheAtSeqLen(result, scenario.seqLen, result.nativeKvDtype);
   const kvBytesPerRequestPerGpu = kvBytesPerRequestTotal / numGpus;
