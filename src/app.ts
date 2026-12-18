@@ -354,12 +354,6 @@ function render(): void {
   );
   lastModelData = modelData;
   const scenario = getScenario();
-  const fitting = modelData.filter((model) => (capacityForModel(model, scenario)?.maxSessionsG1G2 ?? 0) > 0);
-  getEl("model-count").textContent = String(modelData.length);
-  getEl("model-count-note").textContent = `Of ${viewModels.length} curated configurations`;
-  getEl("fit-count").textContent = String(fitting.length);
-  getEl("total-memory").innerHTML = `${(scenario.gpuMemoryGB * scenario.numGpus).toLocaleString()} <small>GB</small>`;
-  getEl("memory-note").textContent = `${scenario.numGpus} GPUs × ${scenario.gpuMemoryGB} GB G1 + ${scenario.cpuMemoryGBPerGpu} GB G2 each`;
   getEl("utilization-label").textContent = `${Math.round(scenario.memoryUtilization * 100)}%`;
   getEl("filter-status").textContent = `${modelData.length} of ${viewModels.length} models`;
   getEl("clear-filters").hidden = getSelectValue("architecture-filter") === "all" && !getEl<HTMLInputElement>("model-search").value;
