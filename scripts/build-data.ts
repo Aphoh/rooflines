@@ -5,11 +5,11 @@ import type {
   ModelArchitecture,
   ModelsDataset,
 } from "../src/types";
+import { AA_MODELS_URL } from "./aa-api";
 
 const MANUAL_MODELS_PATH = "data/models.manual.json";
 const AA_CACHE_PATH = "data/aa-cache.json";
 const OUTPUT_PATH = "dist/data/models.json";
-const AA_SOURCE = "https://artificialanalysis.ai/api/v2/data/llms/models";
 const AA_ATTRIBUTION_URL = "https://artificialanalysis.ai/";
 
 interface RawArtificialAnalysisModel {
@@ -23,9 +23,10 @@ interface RawArtificialAnalysisModel {
   };
   evaluations?: Record<string, unknown>;
   pricing?: Record<string, unknown>;
-  median_output_tokens_per_second?: unknown;
-  median_time_to_first_token_seconds?: unknown;
-  median_time_to_first_answer_token?: unknown;
+  performance_v3?: {
+    mean_output_tokens_per_second?: unknown;
+    mean_time_to_first_token_seconds?: unknown;
+  } | null;
 }
 
 interface ArtificialAnalysisCache {
@@ -67,6 +68,8 @@ function normalizeArtificialAnalysisModel(
 
   const evaluations = raw.evaluations || {};
   const pricing = raw.pricing || {};
+  const inputPrice = num(pricing.price_1m_input_tokens);
+  const outputPrice = num(pricing.price_1m_output_tokens);
 
   return {
     id,
@@ -80,12 +83,12 @@ function normalizeArtificialAnalysisModel(
     intelligenceIndex: num(evaluations.artificial_analysis_intelligence_index),
     codingIndex: num(evaluations.artificial_analysis_coding_index),
     mathIndex: num(evaluations.artificial_analysis_math_index),
-    priceBlendedUsdPer1MTokens: num(pricing.price_1m_blended_3_to_1),
-    priceInputUsdPer1MTokens: num(pricing.price_1m_input_tokens),
-    priceOutputUsdPer1MTokens: num(pricing.price_1m_output_tokens),
-    medianOutputTokensPerSecond: num(raw.median_output_tokens_per_second),
-    medianTimeToFirstTokenSeconds:
-      num(raw.median_time_to_first_token_seconds) ?? num(raw.median_time_to_first_answer_token),
+    priceBlendedUsdPer1MTokens:
+      inputPrice === undefined || outputPrice === undefined ? undefined : inputPrice * 0.75 + outputPrice * 0.25,
+    priceInputUsdPer1MTokens: inputPrice,
+    priceOutputUsdPer1MTokens: outputPrice,
+    meanOutputTokensPerSecond: num(raw.performance_v3?.mean_output_tokens_per_second),
+    meanTimeToFirstTokenSeconds: num(raw.performance_v3?.mean_time_to_first_token_seconds),
   };
 }
 
@@ -164,7 +167,7 @@ const dataset: ModelsDataset = {
     memoryUtilization: 0.9,
   },
   artificialAnalysis: {
-    source: aaCache?.source || AA_SOURCE,
+    source: aaCache?.source || AA_MODELS_URL,
     attributionUrl: AA_ATTRIBUTION_URL,
     fetchedAt: aaCache?.fetched_at || null,
     modelCount: aaModels.length,

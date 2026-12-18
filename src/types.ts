@@ -113,8 +113,8 @@ export interface ArtificialAnalysisBenchmark {
   priceBlendedUsdPer1MTokens?: number;
   priceInputUsdPer1MTokens?: number;
   priceOutputUsdPer1MTokens?: number;
-  medianOutputTokensPerSecond?: number;
-  medianTimeToFirstTokenSeconds?: number;
+  meanOutputTokensPerSecond?: number;
+  meanTimeToFirstTokenSeconds?: number;
 }
 
 export interface NormalizedModel {
