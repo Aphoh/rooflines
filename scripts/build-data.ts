@@ -23,6 +23,7 @@ interface RawArtificialAnalysisModel {
   };
   evaluations?: Record<string, unknown>;
   pricing?: Record<string, unknown>;
+  artificial_analysis_intelligence_index_cost?: { total_cost?: unknown } | null;
   performance_v3?: {
     mean_output_tokens_per_second?: unknown;
     mean_time_to_first_token_seconds?: unknown;
@@ -83,6 +84,7 @@ function normalizeArtificialAnalysisModel(
     intelligenceIndex: num(evaluations.artificial_analysis_intelligence_index),
     codingIndex: num(evaluations.artificial_analysis_coding_index),
     mathIndex: num(evaluations.artificial_analysis_math_index),
+    totalSuiteCostUsd: num(raw.artificial_analysis_intelligence_index_cost?.total_cost),
     priceBlendedUsdPer1MTokens:
       inputPrice === undefined || outputPrice === undefined ? undefined : inputPrice * 0.75 + outputPrice * 0.25,
     priceInputUsdPer1MTokens: inputPrice,
