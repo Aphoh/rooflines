@@ -23,6 +23,7 @@
     @media(max-width:760px){.topbar{height:65px;padding:0 18px}.brand{font-size:20px}.brand small{display:none}.nav{gap:15px}.nav a{font-size:10px}.nav a:first-child{display:none}.workspace{display:block}.sidebar{border-right:0;border-bottom:1px solid var(--line);padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.side-title{grid-column:1/-1;margin-bottom:17px}.control{margin-bottom:14px}.control-divider{display:none}.scenario-note{grid-column:1/-1;font-size:10px;margin:0}.scenario-note a{margin:0 0 0 5px}.scenario-note br{display:none}main{padding:25px 16px}.intro h1{font-size:30px}.intro p{font-size:11px}.stats{margin-bottom:18px}.stat{padding:12px}.stat-value{font-size:23px}.stat-label,.stat-foot{font-size:9px}.stat-value small{display:block;font-size:9px}.tabs{padding:0 16px;gap:23px}.tab{font-size:11px}.filters{padding:14px 16px;gap:8px}.search-wrap{max-width:none;min-width:150px}.filters select{width:145px}.result-count{width:100%}.chart-panel{padding:18px 12px 13px}.panel-heading{padding:0 4px}.panel-heading h2{font-size:14px}.legend{padding:0 4px;font-size:9px}.chart-container-tall{height:380px}.chart-caption{font-size:9px;flex-wrap:wrap}.methodology{grid-template-columns:1fr;gap:20px}.section-heading span{display:none}.detail-content{padding:0 10px 15px}.footer{font-size:9px}.check{font-size:10px}}
     th:first-child,td:first-child{width:190px;max-width:190px;white-space:normal;overflow-wrap:anywhere}
     @media(max-width:760px){th:first-child,td:first-child{min-width:125px;width:125px;max-width:125px}}
+    .model-key{list-style:none;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:7px 16px;font-size:10px;color:var(--muted)}.model-key li{display:flex;align-items:baseline;gap:7px;overflow-wrap:anywhere}.key-index{display:inline-block;flex-shrink:0;min-width:20px;font-weight:700;text-align:center;background:var(--paper);border-radius:3px}.model-key:empty{display:none}
     @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
   </style>
 </head>
@@ -77,19 +78,21 @@
           <div class="chart-caption"><span>Includes fixed recurrent state and bounded sliding caches.</span><span id="footprint-caption">FP8 KV cache · 100K reference context</span></div>
         </div>
         <div class="chart-panel" id="panel-benchmark" role="tabpanel" aria-labelledby="tab-benchmark" hidden>
-          <div class="panel-heading"><div><h2>Intelligence meets memory capacity.</h2><p>Higher intelligence, more concurrent requests. Explore the trade-off.</p></div><div class="chart-actions"><label class="check"><input type="checkbox" class="point-label-toggle">Model labels</label><button type="button" class="download-btn" data-download-canvas="benchmarkChart" data-download-filename="intelligence-vs-capacity" data-download-title="Intelligence vs maximum concurrent requests">Export PNG ↗</button></div></div>
+          <div class="panel-heading"><div><h2>Intelligence meets memory capacity.</h2><p>Higher intelligence, more concurrent requests. Explore the trade-off.</p></div><div class="chart-actions"><label class="check"><input type="checkbox" class="point-label-toggle" checked>Point numbers</label><button type="button" class="download-btn" data-download-canvas="benchmarkChart" data-download-filename="intelligence-vs-capacity" data-download-title="Intelligence vs maximum concurrent requests">Export PNG ↗</button></div></div>
           <p id="benchmark-status" class="status" role="status"></p>
           <div id="benchmark-empty" class="empty-state" hidden></div>
           <div class="chart-container-tall" id="benchmark-chart-wrap"><canvas id="benchmarkChart" role="img" aria-label="Artificial Analysis intelligence index versus maximum concurrent requests. Values are available in the data tables below."></canvas></div>
-          <div class="chart-caption"><span>Hover or tap a point for model details. Zero-capacity models are excluded.</span><span>Capacity ≠ throughput</span></div>
+          <ol class="model-key" id="benchmark-model-key" aria-label="Intelligence chart model key"></ol>
+          <div class="chart-caption"><span>Point numbers match the model key. Hover or tap for details. Zero-capacity models are excluded.</span><span>Capacity ≠ throughput</span></div>
         </div>
         <div class="chart-panel" id="panel-size" role="tabpanel" aria-labelledby="tab-size" hidden>
-          <div class="panel-heading"><div><h2>Parameters don’t tell the whole story.</h2><p>Model size versus effective KV-cache bytes per token at 100K context.</p></div><label class="check"><input type="checkbox" class="point-label-toggle">Model labels</label></div>
+          <div class="panel-heading"><div><h2>Parameters don’t tell the whole story.</h2><p>Model size versus effective KV-cache bytes per token at 100K context.</p></div><label class="check"><input type="checkbox" class="point-label-toggle" checked>Point numbers</label></div>
           <div class="scatter-row">
             <div class="scatter-col"><h3>Active parameters<button type="button" class="download-btn" data-download-canvas="scatterChartActive" data-download-filename="active-params-vs-kv" data-download-title="Active parameters vs KV-cache bytes per token at 100K">PNG ↗</button></h3><div class="chart-container-half"><canvas id="scatterChartActive" role="img" aria-label="Active parameter count versus KV-cache bytes per token"></canvas></div></div>
             <div class="scatter-col"><h3>Total parameters<button type="button" class="download-btn" data-download-canvas="scatterChartTotal" data-download-filename="total-params-vs-kv" data-download-title="Total parameters vs KV-cache bytes per token at 100K">PNG ↗</button></h3><div class="chart-container-half"><canvas id="scatterChartTotal" role="img" aria-label="Total parameter count versus KV-cache bytes per token"></canvas></div></div>
           </div>
-          <div class="chart-caption"><span>Both axes use logarithmic scales. Hover or tap for exact values.</span><span>Colors indicate attention architecture</span></div>
+          <ol class="model-key" id="size-model-key" aria-label="Model-size charts model key"></ol>
+          <div class="chart-caption"><span>Both axes use logarithmic scales. Point numbers match the model key.</span><span>Colors indicate attention architecture</span></div>
         </div>
       </section>
       <section class="data-section" aria-labelledby="data-heading">

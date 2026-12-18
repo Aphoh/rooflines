@@ -31,7 +31,7 @@ Chart.defaults.plugins.tooltip.cornerRadius = 6;
 
 type ChartView = "footprint" | "benchmark" | "size";
 let activeView: ChartView = "footprint";
-let showPointLabels = false;
+let showPointLabels = true;
 
 const HEATMAP_SEQ_LENS = [1024, 4096, 16384, 32768, 65536, 100000, 131072];
 const HEATMAP_SEQ_LABELS = ["1K", "4K", "16K", "32K", "64K", "100K", "128K"];
@@ -135,52 +135,77 @@ function heatColorInverse(value: number, min: number, max: number): string {
   return heatColor(1 / value, 1 / max, 1 / min);
 }
 
-// Labels are opt-in; only draw labels that fit without obscuring points or labels.
+// Numbered callouts plus a complete model key keep dense plots identifiable.
 function pointLabelPlugin(pluginId: string) {
   return {
     id: pluginId,
     afterDatasetsDraw(chart: any) {
       if (!showPointLabels) return;
       const { ctx, chartArea } = chart;
-      const points = chart.data.datasets[0]?.data || [];
       const elements = chart.getDatasetMeta(0).data;
       const placed: { x: number; y: number; width: number; height: number }[] = [];
       ctx.save();
-      ctx.font = "10px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.textAlign = "left";
+      ctx.font = "600 10px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      points.forEach((point: { name: string }, index: number) => {
-        const element = elements[index];
-        if (!element) return;
-        const width = ctx.measureText(point.name).width + 8;
-        const height = 17;
-        const candidates = [
-          { x: element.x + 10, y: element.y - height / 2, width, height },
-          { x: element.x - width - 10, y: element.y - height / 2, width, height },
-          { x: element.x - width / 2, y: element.y - height - 10, width, height },
-          { x: element.x - width / 2, y: element.y + 10, width, height },
-        ];
+      elements.forEach((element: { x: number; y: number }, index: number) => {
+        const width = 22, height = 17;
+        const candidates: typeof placed = [];
+        for (const radius of [14, 28, 42, 56, 72, 90]) {
+          for (let angle = 0; angle < 8; angle += 1) {
+            candidates.push({
+              x: element.x + Math.cos(angle * Math.PI / 4) * radius - width / 2,
+              y: element.y + Math.sin(angle * Math.PI / 4) * radius - height / 2,
+              width, height,
+            });
+          }
+        }
         const box = candidates.find((candidate) =>
           candidate.x >= chartArea.left && candidate.x + width <= chartArea.right &&
           candidate.y >= chartArea.top && candidate.y + height <= chartArea.bottom &&
-          !placed.some((other) => candidate.x < other.x + other.width + 3 &&
-            candidate.x + width + 3 > other.x && candidate.y < other.y + other.height + 3 &&
-            candidate.y + height + 3 > other.y) &&
+          !placed.some((other) => candidate.x < other.x + other.width + 2 &&
+            candidate.x + width + 2 > other.x && candidate.y < other.y + other.height + 2 &&
+            candidate.y + height + 2 > other.y) &&
           !elements.some((other: { x: number; y: number }) =>
-            other.x + 6 > candidate.x && other.x - 6 < candidate.x + width &&
-            other.y + 6 > candidate.y && other.y - 6 < candidate.y + height),
-        );
-        if (!box) return;
+            other.x + 7 > candidate.x && other.x - 7 < candidate.x + width &&
+            other.y + 7 > candidate.y && other.y - 7 < candidate.y + height),
+        ) ?? {
+          x: Math.max(chartArea.left, Math.min(chartArea.right - width, element.x + 12)),
+          y: Math.max(chartArea.top, Math.min(chartArea.bottom - height, element.y - 25)),
+          width, height,
+        };
         placed.push(box);
-        ctx.fillStyle = "rgba(255,255,255,.94)";
+        ctx.beginPath();
+        ctx.strokeStyle = "#aebcb3";
+        ctx.lineWidth = 0.7;
+        ctx.moveTo(element.x, element.y);
+        ctx.lineTo(box.x + width / 2, box.y + height / 2);
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
         ctx.fillRect(box.x, box.y, width, height);
         ctx.fillStyle = "#394940";
-        ctx.fillText(point.name, box.x + 4, box.y + height / 2);
+        ctx.fillText(String(index + 1), box.x + width / 2, box.y + height / 2);
       });
       ctx.restore();
     },
   };
 }
+
+function renderModelKey(id: string, models: ViewModel[]): void {
+  getEl(id).innerHTML = models.map((model, index) =>
+    `<li><span class="key-index" style="color:${modelColor(model)}">${index + 1}</span><span>${escapeHtml(model.name)}</span></li>`,
+  ).join("");
+}
+
+function readableLogTicks(scale: any): void {
+  scale.ticks = scale.ticks.filter((tick: { value: number }) => {
+    const magnitude = 10 ** Math.floor(Math.log10(tick.value));
+    return [1, 2, 5].some((step) => Math.abs(tick.value / magnitude - step) < 0.001);
+  });
+}
+
+const compactTick = (value: string | number) =>
+  new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Number(value));
 
 function downloadChart(canvasId: string, filename: string, title: string): void {
   const canvas = getEl<HTMLCanvasElement>(canvasId);
@@ -346,10 +371,20 @@ function renderBarChart(modelData: ViewModel[], dtype: KvDtype): void {
           min: logScale ? 1 : 0,
           position: "top",
           title: { display: true, text: `Bytes / token · ${logScale ? "logarithmic" : "linear"} scale` },
-          ticks: { maxTicksLimit: 6, callback: (value: string | number) => formatBytes(Number(value)) },
+          ticks: { maxTicksLimit: 5, minRotation: 0, maxRotation: 0, autoSkipPadding: 20, callback: compactTick },
           border: { display: false },
         },
-        y: { ticks: { font: { size: 10 }, autoSkip: false }, grid: { display: false }, border: { display: false } },
+        y: {
+          ticks: {
+            font: { size: 10 }, autoSkip: false,
+            callback: function(this: any, value: string | number) {
+              const label = this.getLabelForValue(Number(value));
+              const limit = this.chart.width < 500 ? 22 : 48;
+              return label.length > limit ? `${label.slice(0, limit - 1)}…` : label;
+            },
+          },
+          grid: { display: false }, border: { display: false },
+        },
       },
     },
   });
@@ -369,6 +404,7 @@ function renderScatterChart(
       model.architecture.total_params_b !== undefined &&
       model.architecture.active_params_b !== undefined,
   );
+  renderModelKey("size-model-key", modelsWithSize);
   const points = modelsWithSize.map((model) => ({
     x:
       paramType === "total"
@@ -423,7 +459,9 @@ function renderScatterChart(
             display: true,
             text: paramType === "total" ? "Total Parameters (B)" : "Active Parameters (B)",
           },
+          afterBuildTicks: readableLogTicks,
           ticks: {
+            maxTicksLimit: 5, minRotation: 0, maxRotation: 0, autoSkipPadding: 16,
             callback: (value: string | number) => {
               const numericValue = Number(value);
               return [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].includes(numericValue)
@@ -438,7 +476,8 @@ function renderScatterChart(
             display: true,
             text: `Effective KV Bytes/Token at ${BYTES_PER_TOKEN_REFERENCE_SEQ_LEN.toLocaleString()}`,
           },
-          ticks: { callback: (value: string | number) => Number(value).toLocaleString() },
+          afterBuildTicks: readableLogTicks,
+          ticks: { maxTicksLimit: 6, minRotation: 0, maxRotation: 0, autoSkipPadding: 16, callback: compactTick },
         },
       },
     },
@@ -473,6 +512,7 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
         row.capacity.maxRequests > 0,
     );
 
+  renderModelKey("benchmark-model-key", rows.map((row) => row.model));
   const empty = rows.length === 0;
   getEl("benchmark-chart-wrap").hidden = empty;
   getEl("benchmark-empty").hidden = !empty;
@@ -523,7 +563,7 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
                 `${row.model.name}: ${context.raw.y} intelligence, ${context.raw.x.toLocaleString()} reqs`,
                 `KV/req/GPU: ${formatBytes(row.capacity.kvBytesPerRequestPerGpu)}`,
                 `Weights/GPU: ${formatBytes(row.capacity.weightBytesPerGpu)}`,
-                `Speed: ${formatMetric(row.aa.medianOutputTokensPerSecond, " tok/s")}`,
+                `Speed: ${formatMetric(row.aa.medianOutputTokensPerSecond > 0 ? row.aa.medianOutputTokensPerSecond : undefined, " tok/s")}`,
                 `Price: ${formatMetric(row.aa.priceBlendedUsdPer1MTokens, " USD/1M")}`,
               ];
             },
@@ -534,7 +574,8 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
         x: {
           type: "logarithmic",
           title: { display: true, text: "Max Concurrent Requests" },
-          ticks: { callback: (value: string | number) => Number(value).toLocaleString() },
+          afterBuildTicks: readableLogTicks,
+          ticks: { maxTicksLimit: 5, minRotation: 0, maxRotation: 0, autoSkipPadding: 20, callback: compactTick },
         },
         y: {
           title: { display: true, text: "Artificial Analysis Intelligence Index" },
@@ -688,7 +729,7 @@ function renderTable(modelData: ViewModel[]): void {
         <td>${formatBytes(bf16At128k)}${bounded ? "*" : ""}</td>
         <td>${formatBytes(fp8At128k)}${bounded ? "*" : ""}</td>
         <td>${formatMetric(aa?.intelligenceIndex)}</td>
-        <td>${formatMetric(aa?.medianOutputTokensPerSecond)}</td>
+        <td>${formatMetric(aa?.medianOutputTokensPerSecond && aa.medianOutputTokensPerSecond > 0 ? aa.medianOutputTokensPerSecond : undefined)}</td>
         <td>${formatMetric(aa?.priceBlendedUsdPer1MTokens)}</td>
       </tr>`;
     })
