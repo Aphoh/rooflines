@@ -1,4 +1,5 @@
 import { escapeHtml, formatBytes, formatMetric, formatNumber } from "./format";
+import { readableLogTicks as selectLogTicks } from "./chart-utils";
 import Chart from "chart.js/auto";
 import {
   calculateKVCache,
@@ -198,10 +199,7 @@ function renderModelKey(id: string, models: ViewModel[]): void {
 }
 
 function readableLogTicks(scale: any): void {
-  scale.ticks = scale.ticks.filter((tick: { value: number }) => {
-    const magnitude = 10 ** Math.floor(Math.log10(tick.value));
-    return [1, 2, 5].some((step) => Math.abs(tick.value / magnitude - step) < 0.001);
-  });
+  scale.ticks = selectLogTicks(scale.ticks);
 }
 
 const compactTick = (value: string | number) =>
