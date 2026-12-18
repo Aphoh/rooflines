@@ -197,7 +197,10 @@ function downloadChart(canvasId: string, filename: string, title: string): void 
   ctx.fillText(title, exportCanvas.width / 2, 40);
   ctx.font = '16px -apple-system, BlinkMacSystemFont, sans-serif';
   const scenario = getScenario();
-  ctx.fillText(`${scenario.kvDtype.toUpperCase()} KV · ${scenario.weightDtype.toUpperCase()} weights · ${scenario.numGpus} × ${scenario.gpuMemoryGB} GB · ${scenario.seqLen.toLocaleString()} context`, exportCanvas.width / 2, 76, exportCanvas.width - 24);
+  const caption = canvasId === "benchmarkChart"
+    ? `${scenario.kvDtype.toUpperCase()} KV · ${scenario.weightDtype.toUpperCase()} weights · ${scenario.numGpus} × ${scenario.gpuMemoryGB} GB · ${scenario.seqLen.toLocaleString()} context`
+    : `${scenario.kvDtype.toUpperCase()} KV · ${BYTES_PER_TOKEN_REFERENCE_SEQ_LEN.toLocaleString()}-token reference context`;
+  ctx.fillText(caption, exportCanvas.width / 2, 76, exportCanvas.width - 24);
   ctx.drawImage(canvas, 0, titleHeight);
   ctx.fillStyle = "#999999";
   ctx.font = '12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
