@@ -545,7 +545,10 @@ function renderCostCharts(modelData: ViewModel[]): void {
         plugins: {
           legend: { display: false },
           tooltip: {
-            filter: (item) => item.datasetIndex === 0,
+            mode: "nearest", axis: "xy", intersect: true,
+            // Dense mobile clusters (or exact ties) must not create a tooltip taller than the canvas.
+            filter: (item, index, items) => item.datasetIndex === 0 &&
+              index === items.findIndex((candidate) => candidate.datasetIndex === 0),
             callbacks: {
               label: (context: any) => {
                 const point = context.raw;
