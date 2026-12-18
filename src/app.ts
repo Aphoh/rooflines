@@ -114,11 +114,14 @@ function effectiveBytesPerToken(model: ViewModel, dtype: KvDtype, seqLen: number
 }
 
 function modelColor(model: ViewModel): string {
-  if (model.result.useMSA) return "#bc6474";
-  if (model.result.useMLA) return "#8268ac";
-  if (model.result.hasHybridLinear) return "#5383af";
-  if (model.result.slidingWindow) return "#b38036";
-  return "#267260";
+  const palette: Record<string, string> = {
+    "badge-msa": "#bc6474",
+    "badge-mla": "#8268ac",
+    "badge-hyb": "#5383af",
+    "badge-swa": "#b38036",
+    "badge-mha": "#267260",
+  };
+  return palette[getModelType(model.result).className] ?? palette["badge-mha"];
 }
 
 function heatColor(value: number, min: number, max: number): string {
