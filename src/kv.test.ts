@@ -3,6 +3,27 @@ import { BYTES_PER_DTYPE, calculateKVCache, getCapacity, getKVCacheAtSeqLen } fr
 import type { ModelArchitecture } from "./types";
 
 describe("KV cache math", () => {
+  test("accounts for paged compressed, sliding, and fixed cache state independently", () => {
+    const result = calculateKVCache({
+      num_hidden_layers: 3,
+      layer_types: ["full_attention", "sliding_attention", "linear_attention"],
+      sliding_window: 8,
+      cache_profile: {
+        segments: [
+          { bytesPerState: { bf16: 80, fp8: 40 } },
+          { bytesPerState: { bf16: 20, fp8: 10 }, window: 8 },
+          { bytesPerState: { bf16: 12, fp8: 12 }, tokensPerState: 4 },
+        ],
+        fixedBytes: { bf16: 100, fp8: 100 },
+      },
+    });
+
+    expect(result.bf16).toBe(103);
+    expect(result.fp8).toBe(53);
+    expect(getKVCacheAtSeqLen(result, 7, "bf16")).toBe(824);
+    expect(getKVCacheAtSeqLen(result, 9, "fp8")).toBe(576);
+  });
+
   test("calculates MLA bytes per token", () => {
     const result = calculateKVCache({
       architectures: ["DeepseekV3ForCausalLM"],

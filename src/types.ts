@@ -8,6 +8,17 @@ export interface LayerPattern {
   suffix?: LayerType[];
 }
 
+export interface CacheSegment {
+  bytesPerState: Record<KvDtype, number>;
+  tokensPerState?: number;
+  window?: number;
+}
+
+export interface CacheProfile {
+  segments: CacheSegment[];
+  fixedBytes?: Record<KvDtype, number>;
+}
+
 export interface ModelArchitecture {
   architectures?: string[];
   model_type?: string;
@@ -71,10 +82,12 @@ export interface ModelArchitecture {
   };
   total_params_b?: number;
   active_params_b?: number;
+  cache_profile?: CacheProfile;
 }
 
 export interface ManualModel {
   name: string;
+  configSource?: string;
   aa?: {
     id?: string;
     slug?: string;
@@ -149,6 +162,7 @@ export interface KvCacheResult {
   maxCtx: number;
   fixedPerRequest: number;
   fixedPerRequestByDtype?: Partial<Record<KvDtype, number>>;
+  cacheProfile?: CacheProfile;
   perLayerKVBytes?: {
     full?: Partial<Record<KvDtype, number>>;
     sliding?: Partial<Record<KvDtype, number>>;

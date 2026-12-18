@@ -1,376 +1,1179 @@
 [
   {
-    "name": "GPT-OSS-120B",
+    "name": "Kimi-K3.1-Pro",
     "aa": {
-      "aliases": ["gpt-oss-120b", "GPT OSS 120B"]
+      "id": "665c67ca-09eb-48f0-a7a3-0096e1d5de51",
+      "slug": "kimi-k3-1-pro"
     },
+    "configSource": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/config.json",
     "architecture": {
-      "architectures": ["GptOssForCausalLM"],
-      "num_hidden_layers": 36,
-      "num_attention_heads": 64,
-      "num_key_value_heads": 8,
-      "head_dim": 64,
-      "hidden_size": 2880,
-      "max_position_embeddings": 131072,
-      "sliding_window": 128,
-      "layer_pattern": {
-        "sequence": ["sliding_attention", "full_attention"],
-        "repeat": 18
-      },
-      "total_params_b": 120,
-      "active_params_b": 20
-    }
-  },
-  {
-    "name": "DeepSeek-V3",
-    "aa": {
-      "aliases": ["DeepSeek V3", "deepseek-v3"]
-    },
-    "architecture": {
-      "architectures": ["DeepseekV3ForCausalLM"],
-      "num_hidden_layers": 61,
-      "kv_lora_rank": 512,
-      "qk_rope_head_dim": 64,
-      "num_attention_heads": 128,
-      "hidden_size": 7168,
-      "max_position_embeddings": 163840,
-      "total_params_b": 671,
-      "active_params_b": 37
-    }
-  },
-  {
-    "name": "DeepSeek-R1",
-    "aa": {
-      "aliases": ["DeepSeek R1", "deepseek-r1"]
-    },
-    "architecture": {
-      "architectures": ["DeepseekV3ForCausalLM"],
-      "num_hidden_layers": 61,
-      "kv_lora_rank": 512,
-      "qk_rope_head_dim": 64,
-      "num_attention_heads": 128,
-      "hidden_size": 7168,
-      "max_position_embeddings": 163840,
-      "total_params_b": 671,
-      "active_params_b": 37
-    }
-  },
-  {
-    "name": "DeepSeek-V4-Pro",
-    "aa": {
-      "slug": "deepseek-v4-pro",
-      "aliases": ["DeepSeek V4 Pro", "DeepSeek V4 Pro Max", "deepseek-v4-pro"]
-    },
-    "architecture": {
-      "architectures": ["DeepseekV4ForCausalLM"],
-      "model_type": "deepseek_v4",
-      "num_hidden_layers": 61,
-      "num_attention_heads": 128,
-      "num_key_value_heads": 1,
-      "head_dim": 512,
-      "index_head_dim": 128,
-      "index_n_heads": 64,
-      "index_topk": 1024,
-      "q_lora_rank": 1536,
-      "qk_rope_head_dim": 64,
-      "hidden_size": 7168,
-      "sliding_window": 128,
-      "max_position_embeddings": 1048576,
-      "compress_ratios": [128, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 0],
-      "total_params_b": 1600,
-      "active_params_b": 49
-    }
-  },
-  {
-    "name": "DeepSeek-V4-Flash-0731",
-    "aa": {
-      "slug": "deepseek-v4-flash",
-      "aliases": [
-        "DeepSeek V4 Flash 0731",
-        "DeepSeek-V4-Flash-0731",
-        "deepseek-v4-flash-0731"
-      ]
-    },
-    "artificialAnalysisFallback": {
-      "id": "deepseek-v4-flash-0731",
-      "name": "DeepSeek V4 Flash 0731",
-      "slug": "deepseek-v4-flash-0731",
-      "creator": {
-        "name": "DeepSeek",
-        "slug": "deepseek"
-      },
-      "intelligenceIndex": 50
-    },
-    "architecture": {
-      "architectures": ["DeepseekV4ForCausalLM"],
-      "model_type": "deepseek_v4",
-      "num_hidden_layers": 43,
-      "num_attention_heads": 64,
-      "num_key_value_heads": 1,
-      "head_dim": 512,
-      "index_head_dim": 128,
-      "index_n_heads": 64,
-      "index_topk": 512,
-      "q_lora_rank": 1024,
-      "qk_rope_head_dim": 64,
-      "hidden_size": 4096,
-      "sliding_window": 128,
-      "max_position_embeddings": 1048576,
-      "compress_ratios": [0, 0, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 128, 4, 0],
-      "total_params_b": 284,
-      "active_params_b": 13
-    }
-  },
-  {
-    "name": "MiMo-V2.5-Pro",
-    "aa": {
-      "slug": "mimo-v2-5-pro",
-      "aliases": ["MiMo V2.5 Pro", "MiMo-V2.5-Pro"]
-    },
-    "architecture": {
-      "architectures": ["MiMoV2ForCausalLM"],
-      "model_type": "mimo_v2",
-      "num_hidden_layers": 70,
-      "num_attention_heads": 128,
-      "num_key_value_heads": 8,
-      "head_dim": 192,
-      "v_head_dim": 128,
-      "hidden_size": 6144,
-      "max_position_embeddings": 1048576,
-      "sliding_window": 128,
-      "sliding_window_size": 128,
-      "swa_head_dim": 192,
-      "swa_v_head_dim": 128,
-      "swa_num_attention_heads": 128,
-      "swa_num_key_value_heads": 8,
-      "hybrid_layer_pattern": [
-        0, 1, 1, 1, 1, 1, 1,
-        0, 1, 1, 1, 1, 1, 1, 1,
-        0, 1, 1, 1, 1, 1, 1, 1,
-        0, 1, 1, 1, 1, 1, 1, 1,
-        0, 1, 1, 1, 1, 1, 1, 1,
-        0, 1, 1, 1, 1, 1, 1, 1,
-        0, 1, 1, 1, 1, 1, 1, 1,
-        0, 1, 1, 1, 1, 1, 1,
-        0, 1, 1, 1, 1, 1, 1,
-        0
+      "architectures": [
+        "KimiK31ForConditionalGeneration"
       ],
-      "total_params_b": 1020,
-      "active_params_b": 42
-    }
-  },
-  {
-    "name": "Gemma-4-31B",
-    "aa": {
-      "slug": "gemma-4-31b",
-      "aliases": ["Gemma 4 31B", "Gemma 4 31B Reasoning", "google/gemma-4-31B"]
-    },
-    "architecture": {
-      "architectures": ["Gemma4ForConditionalGeneration"],
-      "model_type": "gemma4_text",
-      "num_hidden_layers": 60,
-      "num_attention_heads": 32,
-      "num_key_value_heads": 16,
-      "num_global_key_value_heads": 4,
-      "head_dim": 256,
-      "global_head_dim": 512,
-      "hidden_size": 5376,
-      "max_position_embeddings": 262144,
-      "sliding_window": 1024,
-      "attention_k_eq_v": true,
-      "layer_pattern": {
-        "sequence": [
-          "sliding_attention",
-          "sliding_attention",
-          "sliding_attention",
-          "sliding_attention",
-          "sliding_attention",
-          "full_attention"
-        ],
-        "repeat": 10
-      },
-      "total_params_b": 31,
-      "active_params_b": 31
-    }
-  },
-  {
-    "name": "NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4",
-    "aa": {
-      "slug": "nvidia-nemotron-3-super-120b-a12b",
-      "aliases": [
-        "NVIDIA Nemotron 3 Super 120B A12B",
-        "NVIDIA Nemotron 3 Super 120B A12B Reasoning",
-        "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4"
-      ]
-    },
-    "architecture": {
-      "architectures": ["NemotronHForCausalLM"],
-      "model_type": "nemotron_h",
-      "num_hidden_layers": 88,
-      "num_attention_heads": 32,
-      "num_key_value_heads": 2,
-      "head_dim": 128,
-      "hidden_size": 4096,
-      "max_position_embeddings": 262144,
-      "hybrid_override_pattern": "MEMEMEM*EMEMEMEM*EMEMEMEM*EMEMEMEMEM*EMEMEMEMEM*EMEMEMEMEM*EMEMEMEMEM*EMEMEMEM*EMEMEMEME",
-      "mamba_num_heads": 128,
-      "mamba_head_dim": 64,
-      "ssm_state_size": 128,
-      "conv_kernel": 4,
-      "n_groups": 8,
-      "total_params_b": 120,
-      "active_params_b": 12
-    }
-  },
-  {
-    "name": "Kimi-K2.6",
-    "aa": {
-      "slug": "kimi-k2-6",
-      "aliases": ["Kimi K2.6", "kimi-k2.6", "Kimi K2", "kimi-k2"]
-    },
-    "architecture": {
-      "architectures": ["KimiK25ForConditionalGeneration"],
-      "model_type": "kimi_k25",
-      "num_hidden_layers": 61,
-      "kv_lora_rank": 512,
-      "qk_rope_head_dim": 64,
-      "num_attention_heads": 64,
-      "num_key_value_heads": 64,
-      "hidden_size": 7168,
-      "max_position_embeddings": 262144,
-      "total_params_b": 1029,
-      "active_params_b": 32
-    }
-  },
-  {
-    "name": "Kimi-K3",
-    "aa": {
-      "aliases": ["Kimi K3", "kimi-k3", "moonshotai/Kimi-K3"]
-    },
-    "artificialAnalysisFallback": {
-      "id": "kimi-k3",
-      "name": "Kimi K3",
-      "slug": "kimi-k3",
-      "creator": {
-        "name": "Kimi",
-        "slug": "kimi"
-      },
-      "intelligenceIndex": 57
-    },
-    "architecture": {
-      "architectures": ["KimiK3ForConditionalGeneration"],
-      "model_type": "kimi_k3",
+      "model_type": "kimi_linear",
       "num_hidden_layers": 93,
+      "hidden_size": 7168,
       "num_attention_heads": 96,
       "num_key_value_heads": 96,
+      "v_head_dim": 128,
       "kv_lora_rank": 512,
       "qk_rope_head_dim": 64,
-      "hidden_size": 7168,
       "max_position_embeddings": 1048576,
-      "mla_kv_dtype": "fp8",
-      "layer_pattern": {
-        "sequence": ["linear_attention", "linear_attention", "linear_attention", "full_attention"],
-        "repeat": 23,
-        "suffix": ["full_attention"]
+      "layer_types": [
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "full_attention"
+      ],
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 30816,
+              "fp8": 16992
+            }
+          }
+        ],
+        "fixedBytes": {
+          "bf16": 449372160,
+          "fp8": 449372160
+        }
       },
-      "linear_state_per_layer_bf16": 3366912,
-      "linear_state_per_layer_fp8": 3366912,
       "total_params_b": 2800,
       "active_params_b": 104
     }
   },
   {
-    "name": "GLM-4.7",
+    "name": "DeepSeek-V4.1-Flash-1214",
     "aa": {
-      "slug": "glm-4-7",
-      "aliases": ["GLM 4.7", "glm-4.7", "GLM 4.5", "glm-4.5"]
+      "id": "80ecf181-9035-4955-b4b1-5fe885ebeb1d",
+      "slug": "deepseek-v4-1-flash"
     },
+    "configSource": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/main/config.json",
     "architecture": {
-      "architectures": ["Glm4MoeForCausalLM"],
-      "num_hidden_layers": 92,
-      "num_attention_heads": 96,
-      "num_key_value_heads": 8,
-      "head_dim": 128,
+      "model_type": "deepseek_v41_text",
+      "num_hidden_layers": 40,
       "hidden_size": 5120,
-      "max_position_embeddings": 131072,
-      "total_params_b": 358,
-      "active_params_b": 32
+      "num_attention_heads": 64,
+      "num_key_value_heads": 1,
+      "head_dim": 512,
+      "qk_rope_head_dim": 64,
+      "max_position_embeddings": 1048576,
+      "sliding_window": 128,
+      "index_head_dim": 128,
+      "index_n_heads": 32,
+      "index_topk": 512,
+      "architectures": [
+        "DeepseekV41ForCausalLM"
+      ],
+      "layer_types": [
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention"
+      ],
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 40960,
+              "fp8": 21120
+            },
+            "window": 128
+          },
+          {
+            "bytesPerState": {
+              "bf16": 1024,
+              "fp8": 528
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 3072,
+              "fp8": 1584
+            },
+            "tokensPerState": 2
+          },
+          {
+            "bytesPerState": {
+              "bf16": 132,
+              "fp8": 132
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 396,
+              "fp8": 396
+            },
+            "tokensPerState": 2
+          }
+        ],
+        "fixedBytes": {
+          "bf16": 98304,
+          "fp8": 98304
+        }
+      },
+      "total_params_b": 552,
+      "active_params_b": 16
     }
   },
   {
-    "name": "MiniMax-M2.7",
+    "name": "Mistral-5-Flash",
     "aa": {
-      "slug": "minimax-m2-7",
-      "aliases": ["MiniMax M2.7", "Minimax M2.7", "minimax-m2.7", "MiniMax M2.1", "minimax-m2.1"]
+      "id": "44cb7922-27b5-4333-b054-108e6178a519",
+      "slug": "mistral-5-0-flash"
     },
+    "configSource": "https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/blob/main/params.json",
     "architecture": {
-      "architectures": ["MiniMaxM2ForCausalLM"],
-      "num_hidden_layers": 62,
+      "head_dim": 256,
+      "max_position_embeddings": 1048576,
+      "architectures": [
+        "MistralLarge5ForConditionalGeneration"
+      ],
+      "model_type": "mistral_large5",
+      "num_hidden_layers": 52,
+      "hidden_size": 5632,
+      "num_attention_heads": 32,
+      "num_key_value_heads": 1,
+      "layer_types": [
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention"
+      ],
+      "index_head_dim": 128,
+      "index_n_heads": 8,
+      "index_topk": 2048,
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 7920,
+              "fp8": 7920
+            }
+          }
+        ],
+        "fixedBytes": {
+          "bf16": 59187200,
+          "fp8": 59187200
+        }
+      },
+      "total_params_b": 422.1,
+      "active_params_b": 24.1
+    }
+  },
+  {
+    "name": "Amazon-Ergo",
+    "aa": {
+      "id": "d17d37b6-218d-4933-a82e-02a44da5d142",
+      "slug": "amazon-ergo"
+    },
+    "configSource": "https://huggingface.co/Amazon-FMR/Ergo/blob/main/config.json",
+    "architecture": {
+      "architectures": [
+        "ErgoForCausalLM"
+      ],
+      "model_type": "ergo",
+      "num_hidden_layers": 64,
+      "hidden_size": 8192,
+      "num_attention_heads": 64,
+      "num_key_value_heads": 8,
+      "head_dim": 128,
+      "max_position_embeddings": 1048576,
+      "sliding_window": 512,
+      "layer_pattern": {
+        "sequence": [
+          "sliding_attention",
+          "sliding_attention",
+          "sliding_attention",
+          "full_attention"
+        ],
+        "repeat": 16
+      },
+      "total_params_b": 1100,
+      "active_params_b": 55
+    }
+  },
+  {
+    "name": "Mistral-5-Nano",
+    "aa": {
+      "id": "50945556-858a-4154-83e5-8a9d0a211eae",
+      "slug": "mistral-5-0-nano"
+    },
+    "configSource": "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/params.json",
+    "architecture": {
+      "head_dim": 256,
+      "max_position_embeddings": 1048576,
+      "architectures": [
+        "MistralLarge5ForConditionalGeneration"
+      ],
+      "model_type": "mistral_large5",
+      "num_hidden_layers": 40,
+      "hidden_size": 3072,
+      "num_attention_heads": 16,
+      "num_key_value_heads": 1,
+      "layer_types": [
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention"
+      ],
+      "index_head_dim": 128,
+      "index_n_heads": 4,
+      "index_topk": 2048,
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 5280,
+              "fp8": 5280
+            }
+          }
+        ],
+        "fixedBytes": {
+          "bf16": 28409856,
+          "fp8": 28409856
+        }
+      },
+      "total_params_b": 95.2,
+      "active_params_b": 6.7
+    }
+  },
+  {
+    "name": "Tencent-Hy4",
+    "aa": {
+      "id": "d274918e-ea82-4951-8b37-8ed9ab898dbc",
+      "slug": "tencent-hy4"
+    },
+    "configSource": "https://huggingface.co/tencent/Hy4/blob/main/config.json",
+    "architecture": {
+      "architectures": [
+        "HYV4VLForConditionalGeneration"
+      ],
+      "model_type": "hy_v4",
+      "num_hidden_layers": 78,
+      "hidden_size": 6144,
+      "num_attention_heads": 64,
+      "num_key_value_heads": 8,
+      "head_dim": 64,
+      "v_head_dim": 256,
+      "kv_lora_rank": 512,
+      "qk_rope_head_dim": 64,
+      "max_position_embeddings": 1048576,
+      "index_head_dim": 128,
+      "index_n_heads": 32,
+      "index_topk": 2048,
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 89856,
+              "fp8": 44928
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 2772,
+              "fp8": 2772
+            }
+          }
+        ]
+      },
+      "total_params_b": 774,
+      "active_params_b": 50.2
+    }
+  },
+  {
+    "name": "Ling-3.2-Flash",
+    "aa": {
+      "id": "7658b3fe-bf11-42c1-a82b-05166eae1755",
+      "slug": "ling-3-2-flash"
+    },
+    "configSource": "https://huggingface.co/inclusionAI/Ling-3.2-flash/blob/main/config.json",
+    "architecture": {
+      "model_type": "bailing_hybrid",
+      "num_hidden_layers": 72,
+      "hidden_size": 4096,
+      "num_attention_heads": 64,
+      "num_key_value_heads": 64,
+      "head_dim": 128,
+      "v_head_dim": 128,
+      "kv_lora_rank": 512,
+      "qk_rope_head_dim": 64,
+      "max_position_embeddings": 1048576,
+      "architectures": [
+        "BailingMoeV3VLForConditionalGeneration"
+      ],
+      "layer_pattern": {
+        "sequence": [
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "full_attention"
+        ],
+        "repeat": 9
+      },
+      "linear_state_per_layer": 4341760,
+      "total_params_b": 560,
+      "active_params_b": 25
+    }
+  },
+  {
+    "name": "DeepSeek-V4.1-Flash-1017",
+    "aa": {
+      "id": "f151fd0b-2139-40cf-a3ec-995e8cedc592",
+      "slug": "deepseek-v4-1-flash-1017"
+    },
+    "configSource": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/blob/main/config.json",
+    "architecture": {
+      "model_type": "deepseek_v41_text",
+      "num_hidden_layers": 40,
+      "hidden_size": 5120,
+      "num_attention_heads": 64,
+      "num_key_value_heads": 1,
+      "head_dim": 512,
+      "qk_rope_head_dim": 64,
+      "max_position_embeddings": 1048576,
+      "sliding_window": 128,
+      "index_head_dim": 128,
+      "index_n_heads": 32,
+      "index_topk": 512,
+      "architectures": [
+        "DeepseekV41ForCausalLM"
+      ],
+      "layer_types": [
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention"
+      ],
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 40960,
+              "fp8": 21120
+            },
+            "window": 128
+          },
+          {
+            "bytesPerState": {
+              "bf16": 1024,
+              "fp8": 528
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 3072,
+              "fp8": 1584
+            },
+            "tokensPerState": 2
+          },
+          {
+            "bytesPerState": {
+              "bf16": 132,
+              "fp8": 132
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 396,
+              "fp8": 396
+            },
+            "tokensPerState": 2
+          }
+        ],
+        "fixedBytes": {
+          "bf16": 98304,
+          "fp8": 98304
+        }
+      },
+      "total_params_b": 552,
+      "active_params_b": 16
+    }
+  },
+  {
+    "name": "GLM-5.3",
+    "aa": {
+      "id": "cd684ea4-b475-4269-b001-d469d06d8a7a",
+      "slug": "glm-5-3"
+    },
+    "configSource": "https://huggingface.co/zai-org/GLM-5.3/blob/main/config.json",
+    "architecture": {
+      "architectures": [
+        "GlmMoeDsaForCausalLM"
+      ],
+      "model_type": "glm_moe_dsa",
+      "num_hidden_layers": 78,
+      "hidden_size": 6144,
+      "num_attention_heads": 64,
+      "num_key_value_heads": 64,
+      "head_dim": 192,
+      "v_head_dim": 256,
+      "kv_lora_rank": 512,
+      "qk_rope_head_dim": 64,
+      "max_position_embeddings": 1048576,
+      "index_head_dim": 128,
+      "index_n_heads": 32,
+      "index_topk": 2048,
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 89856,
+              "fp8": 44928
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 2772,
+              "fp8": 2772
+            }
+          }
+        ]
+      },
+      "total_params_b": 753,
+      "active_params_b": 40
+    }
+  },
+  {
+    "name": "ERNIE-5.5-Flash-Preview",
+    "aa": {
+      "id": "0cb139e2-02de-4c49-b7b4-b174937a83fc",
+      "slug": "ernie-5-5-flash"
+    },
+    "configSource": "https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview/blob/main/config.json",
+    "architecture": {
+      "architectures": [
+        "Ernie5_5_MoeForCausalLM"
+      ],
+      "model_type": "ernie5_5_moe",
+      "num_hidden_layers": 43,
+      "hidden_size": 4096,
+      "num_attention_heads": 64,
+      "num_key_value_heads": 1,
+      "head_dim": 512,
+      "v_head_dim": 512,
+      "kv_lora_rank": 512,
+      "qk_rope_head_dim": 64,
+      "max_position_embeddings": 1048576,
+      "sliding_window": 128,
+      "index_head_dim": 128,
+      "index_n_heads": 64,
+      "index_topk": 2048,
+      "layer_types": [
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention"
+      ],
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 3456,
+              "fp8": 3456
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 408,
+              "fp8": 408
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 18944,
+              "fp8": 18944
+            },
+            "tokensPerState": 128
+          },
+          {
+            "bytesPerState": {
+              "bf16": 18944,
+              "fp8": 18944
+            },
+            "window": 128
+          }
+        ],
+        "fixedBytes": {
+          "bf16": 19398656,
+          "fp8": 19398656
+        }
+      },
+      "total_params_b": 280,
+      "active_params_b": 14
+    }
+  },
+  {
+    "name": "Inkling-2-Small",
+    "aa": {
+      "id": "e2ed7885-d46b-4da7-a873-f12f88af0081",
+      "slug": "inkling-2-small"
+    },
+    "configSource": "https://huggingface.co/thinkingmachines/Inkling-2-Small/blob/main/config.json",
+    "architecture": {
+      "num_hidden_layers": 48,
+      "hidden_size": 4608,
       "num_attention_heads": 48,
       "num_key_value_heads": 8,
       "head_dim": 128,
-      "hidden_size": 3072,
-      "max_position_embeddings": 196608,
-      "total_params_b": 229,
-      "active_params_b": 10
+      "architectures": [
+        "Inkling2ForConditionalGeneration"
+      ],
+      "max_position_embeddings": 1048576,
+      "sliding_window": 1024,
+      "layer_types": [
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention"
+      ],
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 32768,
+              "fp8": 16384
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 163840,
+              "fp8": 81920
+            },
+            "window": 1024
+          }
+        ],
+        "fixedBytes": {
+          "bf16": 6291456,
+          "fp8": 6291456
+        }
+      },
+      "total_params_b": 594,
+      "active_params_b": 17
     }
   },
   {
-    "name": "MiniMax-M3",
+    "name": "MiMo-V2.6-Pro",
     "aa": {
-      "slug": "minimax-m3",
-      "aliases": [
-        "MiniMax M3",
-        "Minimax M3",
-        "minimax-m3",
-        "nvidia/MiniMax-M3-NVFP4",
-        "MiniMaxAI/MiniMax-M3"
-      ]
+      "id": "24d8fdfe-6241-424e-b7b7-1b6efb06e4fb",
+      "slug": "mimo-v2-6-pro"
     },
-    "artificialAnalysisFallback": {
-      "id": "minimax-m3",
-      "name": "MiniMax-M3",
-      "slug": "minimax-m3",
-      "creator": {
-        "name": "MiniMax",
-        "slug": "minimax"
-      },
-      "intelligenceIndex": 44,
-      "priceBlendedUsdPer1MTokens": 0.525,
-      "priceInputUsdPer1MTokens": 0.3,
-      "priceOutputUsdPer1MTokens": 1.2,
-      "medianOutputTokensPerSecond": 83.7,
-      "medianTimeToFirstTokenSeconds": 2.02
-    },
+    "configSource": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL/blob/main/config.json",
     "architecture": {
-      "architectures": ["MiniMaxM3SparseForCausalLM"],
-      "model_type": "minimax_m3_vl",
+      "architectures": [
+        "MiMoV2ForCausalLM"
+      ],
+      "model_type": "mimo_v2",
+      "num_hidden_layers": 70,
+      "hidden_size": 6144,
+      "num_attention_heads": 128,
+      "num_key_value_heads": 8,
+      "head_dim": 192,
+      "v_head_dim": 128,
+      "max_position_embeddings": 1048576,
+      "sliding_window": 128,
+      "hybrid_layer_pattern": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "swa_num_key_value_heads": 8,
+      "swa_head_dim": 192,
+      "swa_v_head_dim": 128,
+      "total_params_b": 1020,
+      "active_params_b": 42
+    }
+  },
+  {
+    "name": "Ling-3.1-Flash-1019",
+    "aa": {
+      "id": "539ed227-38f4-4bea-a015-117057c14b18",
+      "slug": "ling-3-1-flash"
+    },
+    "configSource": "https://huggingface.co/inclusionAI/Ling-3.1-flash-1019/blob/main/config.json",
+    "architecture": {
+      "architectures": [
+        "BailingMoeV3ForCausalLM"
+      ],
+      "model_type": "bailing_hybrid",
+      "num_hidden_layers": 72,
+      "hidden_size": 4096,
+      "num_attention_heads": 64,
+      "num_key_value_heads": 64,
+      "head_dim": 128,
+      "v_head_dim": 128,
+      "kv_lora_rank": 512,
+      "qk_rope_head_dim": 64,
+      "max_position_embeddings": 1048576,
+      "layer_pattern": {
+        "sequence": [
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "full_attention"
+        ],
+        "repeat": 9
+      },
+      "linear_state_per_layer": 4341760,
+      "total_params_b": 560,
+      "active_params_b": 25
+    }
+  },
+  {
+    "name": "MiniMax-M3.1-Flash",
+    "aa": {
+      "id": "d49c8680-e29b-400e-9511-824f7ddebe07",
+      "slug": "minimax-m3-1-flash"
+    },
+    "configSource": "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/main/config.json",
+    "architecture": {
+      "architectures": [
+        "MiniMaxM3SparseForConditionalGeneration"
+      ],
       "num_hidden_layers": 60,
+      "hidden_size": 6144,
       "num_attention_heads": 64,
       "num_key_value_heads": 4,
       "head_dim": 128,
-      "hidden_size": 6144,
       "max_position_embeddings": 1048576,
+      "model_type": "minimax_m3_vl",
       "sparse_attention_config": {
         "use_sparse_attention": true,
         "sparse_index_dim": 128,
         "sparse_num_index_heads": 4,
         "sparse_topk_blocks": 16,
         "sparse_block_size": 128,
-        "sparse_disable_index_value": [
-          0, 0, 0,
-          1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-          1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-          1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
-        ],
         "sparse_score_type": "max",
         "sparse_init_block": 0,
         "sparse_local_block": 1,
         "sparse_attention_freq": [
-          0, 0, 0,
-          1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-          1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-          1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "sparse_disable_index_value": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
         ]
       },
       "total_params_b": 428,
@@ -378,140 +1181,672 @@
     }
   },
   {
-    "name": "Qwen3-235B-A22B-2507",
+    "name": "Step-5-Preview",
     "aa": {
-      "slug": "qwen3-235b-a22b-instruct-2507-reasoning",
-      "aliases": ["Qwen3 235B A22B 2507", "Qwen3 235B A22B", "qwen3-235b-a22b"]
+      "id": "094ea3e3-ce41-419e-8bd1-723389663158",
+      "slug": "step-5-preview"
     },
+    "configSource": "https://huggingface.co/stepfun-ai/Step-5-Preview/blob/main/config.json",
     "architecture": {
-      "architectures": ["Qwen3MoeForCausalLM"],
-      "num_hidden_layers": 94,
+      "architectures": [
+        "Step5ForConditionalGeneration"
+      ],
+      "model_type": "step5",
+      "num_hidden_layers": 92,
+      "hidden_size": 4096,
+      "num_attention_heads": 64,
+      "head_dim": 192,
+      "max_position_embeddings": 1048576,
+      "sliding_window": 512,
+      "layer_types": [
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention"
+      ],
+      "num_key_value_heads": 4,
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 70656,
+              "fp8": 35328
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 211968,
+              "fp8": 105984
+            },
+            "window": 512
+          },
+          {
+            "bytesPerState": {
+              "bf16": 5888,
+              "fp8": 5888
+            },
+            "tokensPerState": 8
+          }
+        ],
+        "fixedBytes": {
+          "bf16": 164864,
+          "fp8": 164864
+        }
+      },
+      "total_params_b": 600,
+      "active_params_b": 27
+    }
+  },
+  {
+    "name": "Qwen3.8-Flash-Next",
+    "aa": {
+      "id": "9ac3908c-9eb2-44db-8c01-3ec7da6fc2ae",
+      "slug": "qwen3-8-flash-next"
+    },
+    "configSource": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/config.json",
+    "architecture": {
+      "model_type": "qwen4_exp_text",
+      "num_hidden_layers": 48,
+      "hidden_size": 2560,
+      "num_attention_heads": 24,
+      "num_key_value_heads": 2,
+      "head_dim": 256,
+      "max_position_embeddings": 262144,
+      "architectures": [
+        "Qwen4ExpForConditionalGeneration"
+      ],
+      "layer_types": [
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention"
+      ],
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 24576,
+              "fp8": 12288
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 3072,
+              "fp8": 3072
+            },
+            "tokensPerState": 4
+          }
+        ],
+        "fixedBytes": {
+          "bf16": 115655808,
+          "fp8": 115655808
+        }
+      },
+      "total_params_b": 176,
+      "active_params_b": 6
+    }
+  },
+  {
+    "name": "GLM-5.3-Flash",
+    "aa": {
+      "id": "19496b81-9f41-4214-a77a-1df803b3c5ae",
+      "slug": "glm-5-3-flash"
+    },
+    "configSource": "https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/config.json",
+    "architecture": {
+      "model_type": "glm5_next_text",
+      "num_hidden_layers": 45,
+      "hidden_size": 4096,
+      "num_attention_heads": 64,
+      "num_key_value_heads": 64,
+      "head_dim": 0,
+      "v_head_dim": 256,
+      "kv_lora_rank": 512,
+      "qk_rope_head_dim": 0,
+      "max_position_embeddings": 1048576,
+      "index_head_dim": 128,
+      "index_n_heads": 32,
+      "index_topk": 2048,
+      "architectures": [
+        "Glm5NextForConditionalGeneration"
+      ],
+      "layer_types": [
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention",
+        "linear_attention",
+        "linear_attention",
+        "full_attention",
+        "linear_attention"
+      ],
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 11264,
+              "fp8": 5632
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 1452,
+              "fp8": 1452
+            },
+            "tokensPerState": 4
+          }
+        ],
+        "fixedBytes": {
+          "bf16": 147642368,
+          "fp8": 147642368
+        }
+      },
+      "total_params_b": 320,
+      "active_params_b": 18
+    }
+  },
+  {
+    "name": "MiMo-V2.6-Flash",
+    "aa": {
+      "id": "127de816-57d3-4037-8484-480a613cd413",
+      "slug": "mimo-v2-6-flash"
+    },
+    "configSource": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL/blob/main/config.json",
+    "architecture": {
+      "architectures": [
+        "MiMoV2ForCausalLM"
+      ],
+      "model_type": "mimo_v2",
+      "num_hidden_layers": 48,
+      "hidden_size": 4096,
       "num_attention_heads": 64,
       "num_key_value_heads": 4,
-      "head_dim": 128,
-      "hidden_size": 4096,
-      "max_position_embeddings": 40960,
-      "total_params_b": 235,
-      "active_params_b": 22
+      "head_dim": 192,
+      "v_head_dim": 128,
+      "max_position_embeddings": 1048576,
+      "sliding_window": 128,
+      "hybrid_layer_pattern": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "swa_num_key_value_heads": 8,
+      "swa_head_dim": 192,
+      "swa_v_head_dim": 128,
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 23040,
+              "fp8": 11520
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 199680,
+              "fp8": 99840
+            },
+            "window": 128
+          }
+        ]
+      },
+      "total_params_b": 309,
+      "active_params_b": 15
     }
   },
   {
-    "name": "Qwen2.5-Instruct-72B",
+    "name": "Mistral-Large-4",
     "aa": {
-      "slug": "qwen2-5-72b-instruct",
-      "aliases": ["Qwen2.5 Instruct 72B", "Qwen2.5 72B", "qwen2.5-72b"]
+      "id": "ea5019ae-b0b7-49a5-80b3-0e584807af0f",
+      "slug": "mistral-large-4"
     },
+    "configSource": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/config.json",
     "architecture": {
-      "architectures": ["Qwen2ForCausalLM"],
-      "num_hidden_layers": 80,
+      "model_type": "mistral_large4_text",
+      "num_hidden_layers": 72,
+      "hidden_size": 6144,
       "num_attention_heads": 64,
-      "num_key_value_heads": 8,
-      "head_dim": 128,
-      "hidden_size": 8192,
-      "max_position_embeddings": 32768,
-      "sliding_window": 131072,
-      "use_sliding_window": false,
-      "total_params_b": 72,
-      "active_params_b": 72
-    }
-  },
-  {
-    "name": "Llama-3.1-Instruct-70B",
-    "aa": {
-      "slug": "llama-3-1-instruct-70b",
-      "aliases": ["Llama 3.1 Instruct 70B", "Llama 3.1 70B", "Meta Llama 3.1 70B", "llama-3.1-70b"]
-    },
-    "architecture": {
-      "architectures": ["LlamaForCausalLM"],
-      "num_hidden_layers": 80,
-      "num_attention_heads": 64,
-      "num_key_value_heads": 8,
-      "head_dim": 128,
-      "hidden_size": 8192,
-      "max_position_embeddings": 131072,
-      "total_params_b": 70,
-      "active_params_b": 70
-    }
-  },
-  {
-    "name": "Llama-3.1-Instruct-8B",
-    "aa": {
-      "slug": "llama-3-1-instruct-8b",
-      "aliases": ["Llama 3.1 Instruct 8B", "Llama 3.1 8B", "Meta Llama 3.1 8B", "llama-3.1-8b"]
-    },
-    "architecture": {
-      "architectures": ["LlamaForCausalLM"],
-      "num_hidden_layers": 32,
-      "num_attention_heads": 32,
-      "num_key_value_heads": 8,
-      "head_dim": 128,
-      "hidden_size": 4096,
-      "max_position_embeddings": 131072,
-      "total_params_b": 8,
-      "active_params_b": 8
-    }
-  },
-  {
-    "name": "GLM-5.1",
-    "aa": {
-      "slug": "glm-5-1",
-      "aliases": ["GLM 5.1", "glm-5.1", "GLM 5", "glm-5"]
-    },
-    "architecture": {
-      "architectures": ["GlmMoeDsaForCausalLM"],
-      "num_hidden_layers": 78,
+      "num_key_value_heads": 64,
+      "head_dim": 64,
+      "v_head_dim": 128,
       "kv_lora_rank": 512,
       "qk_rope_head_dim": 64,
-      "num_attention_heads": 64,
-      "hidden_size": 6144,
-      "max_position_embeddings": 202752,
-      "nsa_index_bytes_per_layer": 132,
-      "total_params_b": 744,
-      "active_params_b": 40
+      "max_position_embeddings": 1048576,
+      "index_head_dim": 128,
+      "index_n_heads": 32,
+      "index_topk": 2048,
+      "architectures": [
+        "MistralLarge4ForConditionalGeneration"
+      ],
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 72576,
+              "fp8": 36288
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 5808,
+              "fp8": 5808
+            }
+          }
+        ]
+      },
+      "total_params_b": 1050,
+      "active_params_b": 52
     }
   },
   {
-    "name": "Qwen3.5-397B-A17B",
+    "name": "Muse-Spark-Open",
     "aa": {
-      "aliases": ["Qwen3.5 397B A17B", "qwen3.5-397b-a17b"]
+      "id": "3661c8fb-caf7-4118-aa18-65b84fea8e44",
+      "slug": "muse-spark-open"
     },
+    "configSource": "https://huggingface.co/amd/Muse-Spark-Open-816B-A42B-Quark-MXFP4/blob/main/config.json",
     "architecture": {
-      "architectures": ["Qwen3_5ForCausalLM"],
-      "num_hidden_layers": 60,
-      "num_attention_heads": 32,
-      "num_key_value_heads": 2,
-      "head_dim": 256,
-      "hidden_size": 4096,
-      "max_position_embeddings": 262144,
-      "layer_pattern": {
-        "sequence": ["linear_attention", "linear_attention", "linear_attention", "full_attention"],
-        "repeat": 15
-      },
-      "linear_state_per_layer": 4268032,
-      "total_params_b": 397,
-      "active_params_b": 17
+      "model_type": "muse_spark_text",
+      "num_hidden_layers": 62,
+      "hidden_size": 8192,
+      "num_attention_heads": 128,
+      "num_key_value_heads": 16,
+      "head_dim": 64,
+      "max_position_embeddings": 1048576,
+      "sliding_window": 2048,
+      "architectures": [
+        "MuseSparkForConditionalGeneration"
+      ],
+      "layer_types": [
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention"
+      ],
+      "total_params_b": 816,
+      "active_params_b": 42
     }
   },
   {
-    "name": "Qwen3.5-122B-A10B",
+    "name": "DeepSeek-V3",
     "aa": {
-      "aliases": ["Qwen3.5 122B A10B", "qwen3.5-122b-a10b"]
+      "id": "43fc5506-c5ed-4dee-9b85-962bf7ae3986",
+      "slug": "deepseek-v3"
     },
+    "configSource": "https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/config.json",
     "architecture": {
-      "architectures": ["Qwen3_5ForCausalLM"],
-      "num_hidden_layers": 48,
-      "num_attention_heads": 32,
-      "num_key_value_heads": 2,
-      "head_dim": 256,
-      "hidden_size": 3072,
-      "max_position_embeddings": 262144,
-      "layer_pattern": {
-        "sequence": ["linear_attention", "linear_attention", "linear_attention", "full_attention"],
-        "repeat": 12
-      },
-      "linear_state_per_layer": 4268032,
-      "total_params_b": 122,
-      "active_params_b": 10
+      "architectures": [
+        "DeepseekV3ForCausalLM"
+      ],
+      "model_type": "deepseek_v3",
+      "num_hidden_layers": 61,
+      "hidden_size": 7168,
+      "num_attention_heads": 128,
+      "num_key_value_heads": 128,
+      "v_head_dim": 128,
+      "kv_lora_rank": 512,
+      "qk_rope_head_dim": 64,
+      "max_position_embeddings": 163840,
+      "total_params_b": 671,
+      "active_params_b": 37
+    }
+  },
+  {
+    "name": "DeepSeek-V4-Pro",
+    "configSource": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/config.json",
+    "architecture": {
+      "architectures": [
+        "DeepseekV4ForCausalLM"
+      ],
+      "model_type": "deepseek_v4",
+      "num_hidden_layers": 61,
+      "hidden_size": 7168,
+      "num_attention_heads": 128,
+      "num_key_value_heads": 1,
+      "head_dim": 512,
+      "qk_rope_head_dim": 64,
+      "max_position_embeddings": 1048576,
+      "sliding_window": 128,
+      "index_head_dim": 128,
+      "index_n_heads": 64,
+      "index_topk": 1024,
+      "compress_ratios": [
+        128,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4,
+        128,
+        4
+      ],
+      "total_params_b": 1600,
+      "active_params_b": 49
     }
   }
 ]
