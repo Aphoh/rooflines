@@ -210,9 +210,18 @@ const compactTick = (value: string | number) =>
 function downloadChart(canvasId: string, filename: string, title: string): void {
   const canvas = getEl<HTMLCanvasElement>(canvasId);
   const titleHeight = 106;
+  const keyId = canvasId === "benchmarkChart" ? "benchmark-model-key" :
+    canvasId.startsWith("scatterChart") ? "size-model-key" : null;
+  const keyItems = keyId ? Array.from(getEl(keyId).querySelectorAll("li")).map((item) =>
+    Array.from(item.children).map((child) => child.textContent).join(" "),
+  ) : [];
+  const pixelRatio = canvas.width / canvas.clientWidth;
+  const columns = canvas.clientWidth >= 700 ? 2 : 1;
+  const rowHeight = 21 * pixelRatio;
+  const keyHeight = keyItems.length ? (Math.ceil(keyItems.length / columns) + 3) * rowHeight : 0;
   const exportCanvas = document.createElement("canvas");
   exportCanvas.width = canvas.width;
-  exportCanvas.height = canvas.height + titleHeight;
+  exportCanvas.height = canvas.height + titleHeight + keyHeight;
   const ctx = exportCanvas.getContext("2d");
   if (!ctx) return;
 
@@ -229,7 +238,30 @@ function downloadChart(canvasId: string, filename: string, title: string): void 
     ? `${scenario.kvDtype.toUpperCase()} KV · ${scenario.weightDtype.toUpperCase()} weights · ${scenario.numGpus} × ${scenario.gpuMemoryGB} GB · ${scenario.seqLen.toLocaleString()} context`
     : `${scenario.kvDtype.toUpperCase()} KV · ${BYTES_PER_TOKEN_REFERENCE_SEQ_LEN.toLocaleString()}-token reference context`;
   ctx.fillText(caption, exportCanvas.width / 2, 76, exportCanvas.width - 24);
+  const chart = Chart.getChart(canvas);
+  const previousLabels = showPointLabels;
+  if (keyId && chart) {
+    showPointLabels = true;
+    chart.draw();
+  }
   ctx.drawImage(canvas, 0, titleHeight);
+  showPointLabels = previousLabels;
+  if (keyId && chart) chart.draw();
+  if (keyItems.length) {
+    const keyTop = titleHeight + canvas.height + rowHeight;
+    const columnWidth = canvas.width / columns;
+    const longest = Math.max(...keyItems.map((item) => item.length));
+    const fontSize = Math.min(12 * pixelRatio, (columnWidth - 32 * pixelRatio) / (longest * 0.6));
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#394940";
+    ctx.font = `600 ${12 * pixelRatio}px -apple-system, BlinkMacSystemFont, sans-serif`;
+    ctx.fillText("Model key", 16 * pixelRatio, keyTop);
+    ctx.font = `${fontSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
+    keyItems.forEach((item, index) => {
+      ctx.fillText(item, (index % columns) * columnWidth + 16 * pixelRatio,
+        keyTop + (Math.floor(index / columns) + 1) * rowHeight);
+    });
+  }
   ctx.fillStyle = "#999999";
   ctx.font = '12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   ctx.textAlign = "right";
