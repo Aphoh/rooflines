@@ -588,7 +588,7 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
                 `${row.model.name}: ${context.raw.y} intelligence, ${context.raw.x.toLocaleString()} reqs`,
                 `KV/req/GPU: ${formatBytes(row.capacity.kvBytesPerRequestPerGpu)}`,
                 `Weights/GPU: ${formatBytes(row.capacity.weightBytesPerGpu)}`,
-                `Speed: ${formatMetric(row.aa.medianOutputTokensPerSecond > 0 ? row.aa.medianOutputTokensPerSecond : undefined, " tok/s")}`,
+                `Speed: ${formatMetric(row.aa.meanOutputTokensPerSecond && row.aa.meanOutputTokensPerSecond > 0 ? row.aa.meanOutputTokensPerSecond : undefined, " tok/s")}`,
                 `Price: ${formatMetric(row.aa.priceBlendedUsdPer1MTokens, " USD/1M")}`,
               ];
             },
@@ -754,7 +754,8 @@ function renderTable(modelData: ViewModel[]): void {
         <td>${formatBytes(bf16At128k)}${bounded ? "*" : ""}</td>
         <td>${formatBytes(fp8At128k)}${bounded ? "*" : ""}</td>
         <td>${formatMetric(aa?.intelligenceIndex)}</td>
-        <td>${formatMetric(aa?.medianOutputTokensPerSecond && aa.medianOutputTokensPerSecond > 0 ? aa.medianOutputTokensPerSecond : undefined)}</td>
+        <td>${formatMetric(aa?.meanOutputTokensPerSecond && aa.meanOutputTokensPerSecond > 0 ? aa.meanOutputTokensPerSecond : undefined)}</td>
+        <td>${formatMetric(aa?.meanTimeToFirstTokenSeconds)}</td>
         <td>${formatMetric(aa?.priceBlendedUsdPer1MTokens)}</td>
       </tr>`;
     })
