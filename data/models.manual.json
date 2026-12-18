@@ -238,7 +238,11 @@
           "fp8": 98304
         }
       },
-      "total_params_b": 552,
+      "total_params_b": 748.6138496,
+      "fixed_weight_storage": {
+        "params_b": 196.6138496,
+        "bytes": 202758032400
+      },
       "active_params_b": 16
     }
   },
@@ -637,7 +641,11 @@
           "fp8": 98304
         }
       },
-      "total_params_b": 552,
+      "total_params_b": 748.6138496,
+      "fixed_weight_storage": {
+        "params_b": 196.6138496,
+        "bytes": 202758032400
+      },
       "active_params_b": 16
     }
   },

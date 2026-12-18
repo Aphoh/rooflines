@@ -82,6 +82,7 @@ export interface ModelArchitecture {
   };
   total_params_b?: number;
   active_params_b?: number;
+  fixed_weight_storage?: { params_b: number; bytes: number };
   cache_profile?: CacheProfile;
 }
 

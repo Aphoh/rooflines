@@ -529,7 +529,10 @@ export function getCapacity(
   const numGpus = Math.max(1, scenario.numGpus);
   const gpuMemoryBytes = scenario.gpuMemoryGB * 1024 ** 3;
   const usableGpuMemoryBytes = gpuMemoryBytes * scenario.memoryUtilization;
-  const weightBytesTotal = config.total_params_b * 1e9 * WEIGHT_BYTES[scenario.weightDtype];
+  const fixedWeights = config.fixed_weight_storage;
+  const quantizableParamsB = config.total_params_b - (fixedWeights?.params_b ?? 0);
+  const weightBytesTotal =
+    quantizableParamsB * 1e9 * WEIGHT_BYTES[scenario.weightDtype] + (fixedWeights?.bytes ?? 0);
   const weightBytesPerGpu = weightBytesTotal / numGpus;
   const kvBytesPerRequestTotal = getKVCacheAtSeqLen(result, scenario.seqLen, scenario.kvDtype);
   const kvBytesPerRequestPerGpu = kvBytesPerRequestTotal / numGpus;
