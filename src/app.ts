@@ -18,27 +18,20 @@ import type {
 
 interface ViewModel extends NormalizedModel {
   result: KvCacheResult;
-  color: string;
 }
 
-const COLORS = [
-  "#e6194b",
-  "#3cb44b",
-  "#4363d8",
-  "#f58231",
-  "#911eb4",
-  "#42d4f4",
-  "#f032e6",
-  "#bfef45",
-  "#fabed4",
-  "#469990",
-  "#dcbeff",
-  "#9A6324",
-  "#800000",
-  "#aaffc3",
-  "#808000",
-  "#000075",
-];
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+Chart.defaults.font.size = 11;
+Chart.defaults.color = "#63716c";
+Chart.defaults.borderColor = "#edf0eb";
+Chart.defaults.animation = false;
+Chart.defaults.plugins.tooltip.backgroundColor = "#202e2b";
+Chart.defaults.plugins.tooltip.padding = 12;
+Chart.defaults.plugins.tooltip.cornerRadius = 6;
+
+type ChartView = "footprint" | "benchmark" | "size";
+let activeView: ChartView = "footprint";
+let showPointLabels = false;
 
 const HEATMAP_SEQ_LENS = [1024, 4096, 16384, 32768, 65536, 100000, 131072];
 const HEATMAP_SEQ_LABELS = ["1K", "4K", "16K", "32K", "64K", "100K", "128K"];
@@ -65,7 +58,11 @@ function getSelectValue<T extends string>(id: string): T {
 }
 
 function getNumericInput(id: string): number {
-  return Number(getEl<HTMLInputElement>(id).value);
+  const input = getEl<HTMLInputElement>(id);
+  const value = Number(input.value);
+  const min = Number(input.min) || 1;
+  const max = Number(input.max) || Number.MAX_SAFE_INTEGER;
+  return Math.floor(Math.min(max, Math.max(min, Number.isFinite(value) ? value : min)));
 }
 
 function getScenario(seqLen?: number): CapacityScenario {
@@ -88,6 +85,12 @@ function updateScenarioLabels(): void {
   const seqLen = Math.max(1, Math.floor(getNumericInput("benchmark-seq-len")));
   getEl("batch-gpu-memory-value").textContent = `${gpuMemoryGB} GB`;
   getEl("benchmark-seq-len-value").textContent = seqLen.toLocaleString();
+  document.querySelectorAll<HTMLButtonElement>("[data-gpu-memory]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.gpuMemory) === gpuMemoryGB));
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-benchmark-seq-len]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.benchmarkSeqLen) === seqLen));
+  });
 }
 
 function setGpuMemory(gb: number): void {
@@ -111,91 +114,66 @@ function effectiveBytesPerToken(model: ViewModel, dtype: KvDtype, seqLen: number
 }
 
 function modelColor(model: ViewModel): string {
-  if (model.result.useMSA) return "#fb7185";
-  if (model.result.useMLA) return "#c084fc";
-  if (model.result.hasHybridLinear) return "#60a5fa";
-  if (model.result.slidingWindow) return "#fbbf24";
-  return "#4ade80";
+  if (model.result.useMSA) return "#bc6474";
+  if (model.result.useMLA) return "#8268ac";
+  if (model.result.hasHybridLinear) return "#5383af";
+  if (model.result.slidingWindow) return "#b38036";
+  return "#267260";
 }
 
 function heatColor(value: number, min: number, max: number): string {
-  if (value <= 0 || min <= 0 || max <= 0 || !Number.isFinite(value)) return "#f3f4f6";
-  if (min === max) return "rgba(80, 180, 60, 0.2)";
-
-  const logVal = Math.log(value);
-  const logMin = Math.log(min);
-  const logMax = Math.log(max);
-  const t = Math.max(0, Math.min(1, (logVal - logMin) / (logMax - logMin)));
-  const r = t < 0.5 ? Math.round(80 + 175 * (t * 2)) : 255;
-  const g = t < 0.5 ? 180 : Math.round(180 - 140 * ((t - 0.5) * 2));
-  return `rgba(${r}, ${g}, 60, 0.25)`;
+  if (value <= 0 || min <= 0 || max <= 0 || !Number.isFinite(value)) return "#f5f7f3";
+  const t = min === max ? 0.5 : (Math.log(value) - Math.log(min)) / (Math.log(max) - Math.log(min));
+  return `rgba(38, 114, 96, ${0.05 + Math.max(0, Math.min(1, t)) * 0.22})`;
 }
 
 function heatColorInverse(value: number, min: number, max: number): string {
-  if (value <= 0) return "#fee2e2";
-  if (min === max) return "rgba(80, 180, 60, 0.2)";
+  if (value <= 0) return "#f5f7f3";
   return heatColor(1 / value, 1 / max, 1 / min);
 }
 
+// Labels are opt-in; only draw labels that fit without obscuring points or labels.
 function pointLabelPlugin(pluginId: string) {
   return {
     id: pluginId,
     afterDatasetsDraw(chart: any) {
-      const ctx = chart.ctx;
-      const meta = chart.getDatasetMeta(0);
-      const data = chart.data.datasets[0]?.data || [];
+      if (!showPointLabels) return;
+      const { ctx, chartArea } = chart;
+      const points = chart.data.datasets[0]?.data || [];
+      const elements = chart.getDatasetMeta(0).data;
+      const placed: { x: number; y: number; width: number; height: number }[] = [];
       ctx.save();
       ctx.font = "10px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.fillStyle = "#333";
-
-      const labels = data.map((point: { name: string }, index: number) => {
-        const element = meta.data[index];
-        const width = ctx.measureText(point.name).width;
-        return {
-          name: point.name,
-          x: element?.x ?? 0,
-          y: (element?.y ?? 0) - 14,
-          width,
-          height: 12,
-        };
-      });
-
-      for (let iteration = 0; iteration < 10; iteration += 1) {
-        for (let i = 0; i < labels.length; i += 1) {
-          for (let j = i + 1; j < labels.length; j += 1) {
-            const a = labels[i];
-            const b = labels[j];
-            const overlapX = Math.abs(a.x - b.x) < (a.width + b.width) / 2 + 4;
-            const overlapY = Math.abs(a.y - b.y) < (a.height + b.height) / 2 + 2;
-            if (overlapX && overlapY) {
-              if (a.y < b.y) {
-                a.y -= 6;
-                b.y += 6;
-              } else {
-                a.y += 6;
-                b.y -= 6;
-              }
-            }
-          }
-        }
-      }
-
-      labels.forEach((label: { name: string; x: number; y: number }, index: number) => {
-        const element = meta.data[index];
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      points.forEach((point: { name: string }, index: number) => {
+        const element = elements[index];
         if (!element) return;
-        const originalY = element.y - 14;
-        if (Math.abs(label.y - originalY) > 10) {
-          ctx.beginPath();
-          ctx.strokeStyle = "#999";
-          ctx.lineWidth = 0.5;
-          ctx.moveTo(element.x, element.y - 8);
-          ctx.lineTo(label.x, label.y + 4);
-          ctx.stroke();
-        }
-        ctx.textAlign = "center";
-        ctx.fillText(label.name, label.x, label.y);
+        const width = ctx.measureText(point.name).width + 8;
+        const height = 17;
+        const candidates = [
+          { x: element.x + 10, y: element.y - height / 2, width, height },
+          { x: element.x - width - 10, y: element.y - height / 2, width, height },
+          { x: element.x - width / 2, y: element.y - height - 10, width, height },
+          { x: element.x - width / 2, y: element.y + 10, width, height },
+        ];
+        const box = candidates.find((candidate) =>
+          candidate.x >= chartArea.left && candidate.x + width <= chartArea.right &&
+          candidate.y >= chartArea.top && candidate.y + height <= chartArea.bottom &&
+          !placed.some((other) => candidate.x < other.x + other.width + 3 &&
+            candidate.x + width + 3 > other.x && candidate.y < other.y + other.height + 3 &&
+            candidate.y + height + 3 > other.y) &&
+          !elements.some((other: { x: number; y: number }) =>
+            other.x + 6 > candidate.x && other.x - 6 < candidate.x + width &&
+            other.y + 6 > candidate.y && other.y - 6 < candidate.y + height),
+        );
+        if (!box) return;
+        placed.push(box);
+        ctx.fillStyle = "rgba(255,255,255,.94)";
+        ctx.fillRect(box.x, box.y, width, height);
+        ctx.fillStyle = "#394940";
+        ctx.fillText(point.name, box.x + 4, box.y + height / 2);
       });
-
       ctx.restore();
     },
   };
@@ -203,7 +181,7 @@ function pointLabelPlugin(pluginId: string) {
 
 function downloadChart(canvasId: string, filename: string, title: string): void {
   const canvas = getEl<HTMLCanvasElement>(canvasId);
-  const titleHeight = 60;
+  const titleHeight = 106;
   const exportCanvas = document.createElement("canvas");
   exportCanvas.width = canvas.width;
   exportCanvas.height = canvas.height + titleHeight;
@@ -213,9 +191,13 @@ function downloadChart(canvasId: string, filename: string, title: string): void 
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
   ctx.fillStyle = "#333333";
-  ctx.font = 'bold 32px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  const titleSize = Math.min(28, Math.max(11, canvas.width / (title.length * 0.6)));
+  ctx.font = `600 ${titleSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
   ctx.textAlign = "center";
-  ctx.fillText(title, exportCanvas.width / 2, titleHeight - 16);
+  ctx.fillText(title, exportCanvas.width / 2, 40);
+  ctx.font = '16px -apple-system, BlinkMacSystemFont, sans-serif';
+  const scenario = getScenario();
+  ctx.fillText(`${scenario.kvDtype.toUpperCase()} KV · ${scenario.weightDtype.toUpperCase()} weights · ${scenario.numGpus} × ${scenario.gpuMemoryGB} GB · ${scenario.seqLen.toLocaleString()} context`, exportCanvas.width / 2, 76, exportCanvas.width - 24);
   ctx.drawImage(canvas, 0, titleHeight);
   ctx.fillStyle = "#999999";
   ctx.font = '12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -231,40 +213,83 @@ function downloadChart(canvasId: string, filename: string, title: string): void 
 function renderStatus(): void {
   if (!dataset) return;
   const meta = dataset.artificialAnalysis;
-  const generated = dataset.generatedAt
-    ? new Date(dataset.generatedAt).toLocaleString()
-    : "manual-only data";
-  const fetched = meta.fetchedAt ? new Date(meta.fetchedAt).toLocaleString() : "no cache";
-  const aaText =
-    meta.modelCount > 0
-      ? `Artificial Analysis cache: ${meta.modelCount.toLocaleString()} models fetched ${fetched}; ${meta.matchedModelCount}/${dataset.models.length} local models matched.`
-      : "Artificial Analysis cache: none. Run bun run fetch-aa with ARTIFICIAL_ANALYSIS_API_KEY, then bun run build.";
-
-  getEl("data-status").textContent = `Data snapshot: ${generated}. ${aaText}`;
+  const fetched = meta.fetchedAt ? new Date(meta.fetchedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null;
+  getEl("data-status").textContent = `${dataset.models.length} curated model configurations. ` +
+    (fetched ? `Benchmark snapshot: ${fetched} · ${meta.matchedModelCount} matched models.` : "No cached benchmark snapshot in this build.");
   getEl("aa-attribution").innerHTML =
-    `Benchmark data source: <a href="${escapeHtml(meta.attributionUrl)}">Artificial Analysis</a>.`;
+    `Benchmark data: <a href="${escapeHtml(meta.attributionUrl)}">Artificial Analysis ↗</a>. Missing scores are not estimated.`;
+}
+
+function capacityForModel(model: ViewModel, scenario: CapacityScenario) {
+  if (scenario.seqLen > model.result.maxCtx) return null;
+  return getCapacity(model.architecture, model.result, scenario);
+}
+
+function filteredModels(): ViewModel[] {
+  const query = getEl<HTMLInputElement>("model-search").value.trim().toLocaleLowerCase();
+  const architecture = getSelectValue<string>("architecture-filter");
+  return viewModels.filter((model) =>
+    model.name.toLocaleLowerCase().includes(query) &&
+    (architecture === "all" || getModelType(model.result).label === architecture),
+  );
 }
 
 function render(): void {
   if (!dataset) return;
   updateScenarioLabels();
-
   const dtype = getSelectValue<KvDtype>("dtype");
-  const modelData = [...viewModels].sort(
-    (a, b) =>
-      effectiveBytesPerToken(a, dtype, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN) -
-      effectiveBytesPerToken(b, dtype, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN),
+  const modelData = filteredModels().sort((a, b) =>
+    effectiveBytesPerToken(a, dtype, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN) -
+    effectiveBytesPerToken(b, dtype, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN),
   );
   lastModelData = modelData;
-
-  renderBarChart(modelData, dtype);
-  renderScatterChart(modelData, dtype, "active", "scatterChartActive");
-  renderScatterChart(modelData, dtype, "total", "scatterChartTotal");
+  const scenario = getScenario();
+  const fitting = modelData.filter((model) => (capacityForModel(model, scenario)?.maxRequests ?? 0) > 0);
+  getEl("model-count").textContent = String(modelData.length);
+  getEl("model-count-note").textContent = `Of ${viewModels.length} curated configurations`;
+  getEl("fit-count").textContent = String(fitting.length);
+  getEl("total-memory").innerHTML = `${(scenario.gpuMemoryGB * scenario.numGpus).toLocaleString()} <small>GB</small>`;
+  getEl("memory-note").textContent = `${scenario.numGpus} GPUs × ${scenario.gpuMemoryGB} GB each`;
+  getEl("utilization-label").textContent = `${Math.round(scenario.memoryUtilization * 100)}%`;
+  getEl("filter-status").textContent = `${modelData.length} of ${viewModels.length} models`;
+  getEl("clear-filters").hidden = getSelectValue("architecture-filter") === "all" && !getEl<HTMLInputElement>("model-search").value;
+  getEl("no-results").hidden = modelData.length > 0;
+  getEl("footprint-caption").textContent = `${dtype.toUpperCase()} KV cache · 100K reference context`;
+  for (const view of ["footprint", "benchmark", "size"] as const) {
+    getEl(`panel-${view}`).hidden = view !== activeView || modelData.length === 0;
+  }
+  if (modelData.length > 0) {
+    if (activeView === "footprint") renderBarChart(modelData, dtype);
+    if (activeView === "benchmark") renderBenchmarkChart(modelData);
+    if (activeView === "size") {
+      renderScatterChart(modelData, dtype, "active", "scatterChartActive");
+      renderScatterChart(modelData, dtype, "total", "scatterChartTotal");
+    }
+  }
   renderKVHeatmap(modelData, dtype);
   renderBatchHeatmap(modelData);
-  renderBenchmarkChart(modelData);
   renderTable(modelData);
   renderStatus();
+}
+
+function setView(view: ChartView): void {
+  activeView = view;
+  document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach((button) => {
+    const selected = button.dataset.view === view;
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+  });
+  render();
+}
+
+function resetScenario(): void {
+  if (!dataset) return;
+  const defaults = dataset.defaults;
+  getEl<HTMLSelectElement>("dtype").value = defaults.kvDtype;
+  getEl<HTMLInputElement>("batch-gpu-memory").value = String(defaults.gpuMemoryGB);
+  getEl<HTMLSelectElement>("num-gpus").value = String(defaults.numGpus);
+  getEl<HTMLSelectElement>("weight-dtype").value = defaults.weightDtype;
+  getEl<HTMLInputElement>("benchmark-seq-len").value = String(defaults.seqLen);
 }
 
 function renderBarChart(modelData: ViewModel[], dtype: KvDtype): void {
@@ -272,6 +297,8 @@ function renderBarChart(modelData: ViewModel[], dtype: KvDtype): void {
   if (!ctx) return;
   if (barChart) barChart.destroy();
 
+  const logScale = getEl<HTMLInputElement>("log-scale").checked;
+  getEl<HTMLCanvasElement>("barChart").parentElement!.style.height = `${Math.max(340, modelData.length * 28 + 65)}px`;
   barChart = new Chart(ctx, {
     type: "bar",
     data: {
@@ -282,6 +309,8 @@ function renderBarChart(modelData: ViewModel[], dtype: KvDtype): void {
             effectiveBytesPerToken(model, dtype, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN),
           ),
           backgroundColor: modelData.map(modelColor),
+          borderRadius: 3,
+          barThickness: 12,
         },
       ],
     },
@@ -306,8 +335,15 @@ function renderBarChart(modelData: ViewModel[], dtype: KvDtype): void {
         },
       },
       scales: {
-        x: { title: { display: true, text: "Effective Bytes/Token" } },
-        y: { ticks: { font: { size: 10 } } },
+        x: {
+          type: logScale ? "logarithmic" : "linear",
+          min: logScale ? 1 : 0,
+          position: "top",
+          title: { display: true, text: `Bytes / token · ${logScale ? "logarithmic" : "linear"} scale` },
+          ticks: { maxTicksLimit: 6, callback: (value: string | number) => formatBytes(Number(value)) },
+          border: { display: false },
+        },
+        y: { ticks: { font: { size: 10 }, autoSkip: false }, grid: { display: false }, border: { display: false } },
       },
     },
   });
@@ -347,15 +383,18 @@ function renderScatterChart(
         {
           data: points,
           backgroundColor: modelsWithSize.map(modelColor),
-          pointRadius: 8,
-          pointHoverRadius: 10,
+          pointRadius: 6,
+          pointHoverRadius: 9,
+          pointBorderColor: '#fff',
+          pointBorderWidth: 1.5,
+          pointHitRadius: 12,
         },
       ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      layout: { padding: { top: 30 } },
+      layout: { padding: { top: 16, right: 16 } },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -414,7 +453,7 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
     .map((model) => ({
       model,
       aa: model.artificialAnalysis,
-      capacity: getCapacity(model.architecture, model.result, scenario),
+      capacity: capacityForModel(model, scenario),
     }))
     .filter(
       (row): row is {
@@ -428,9 +467,16 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
         row.capacity.maxRequests > 0,
     );
 
-  if (rows.length === 0) {
-    getEl("benchmark-status").textContent =
-      "No matched Artificial Analysis intelligence data with nonzero capacity in this build.";
+  const empty = rows.length === 0;
+  getEl("benchmark-chart-wrap").hidden = empty;
+  getEl("benchmark-empty").hidden = !empty;
+  document.querySelector<HTMLButtonElement>('[data-download-canvas="benchmarkChart"]')!.disabled = empty;
+  if (empty) {
+    getEl("benchmark-status").textContent = "";
+    const hasScores = modelData.some((model) => model.artificialAnalysis?.intelligenceIndex !== undefined);
+    getEl("benchmark-empty").textContent = hasScores
+      ? "No scored model fits this scenario. Try more GPUs, more memory, or a shorter context."
+      : "No intelligence scores are available for these models in this benchmark snapshot. Try clearing your filters.";
     return;
   }
 
@@ -449,15 +495,18 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
             row,
           })),
           backgroundColor: rows.map((row) => modelColor(row.model)),
-          pointRadius: 8,
-          pointHoverRadius: 10,
+          pointRadius: 6,
+          pointHoverRadius: 9,
+          pointBorderColor: '#fff',
+          pointBorderWidth: 1.5,
+          pointHitRadius: 12,
         },
       ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      layout: { padding: { top: 30 } },
+      layout: { padding: { top: 16, right: 16 } },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -507,7 +556,7 @@ function renderKVHeatmap(modelData: ViewModel[], dtype: KvDtype): void {
 
   let html = '<table class="heatmap"><thead><tr><th>Model</th><th>Type</th>';
   HEATMAP_SEQ_LABELS.forEach((label, index) => {
-    const arrow = index === kvSortState.col ? (kvSortState.asc ? " ^" : " v") : "";
+    const arrow = index === kvSortState.col ? (kvSortState.asc ? " ↑" : " ↓") : "";
     html += `<th scope="col"><button type="button" class="heatmap-sort" data-kv-sort-col="${index}" aria-label="Sort by ${label}">${label}<span class="sort-arrow">${arrow}</span></button></th>`;
   });
   html += "</tr></thead><tbody>";
@@ -543,7 +592,7 @@ function renderBatchHeatmap(modelData: ViewModel[]): void {
   );
 
   const getMaxReqs = (model: ViewModel, seqLen: number) =>
-    getCapacity(model.architecture, model.result, { ...scenario, seqLen })?.maxRequests ?? 0;
+    capacityForModel(model, { ...scenario, seqLen })?.maxRequests ?? 0;
 
   const sortSeqLen = HEATMAP_SEQ_LENS[batchSortState.col];
   const sorted = [...modelsWithParams].sort((a, b) => {
@@ -559,7 +608,7 @@ function renderBatchHeatmap(modelData: ViewModel[]): void {
 
   let html = '<table class="heatmap"><thead><tr><th>Model</th>';
   HEATMAP_SEQ_LABELS.forEach((label, index) => {
-    const arrow = index === batchSortState.col ? (batchSortState.asc ? " ^" : " v") : "";
+    const arrow = index === batchSortState.col ? (batchSortState.asc ? " ↑" : " ↓") : "";
     html += `<th scope="col"><button type="button" class="heatmap-sort" data-batch-sort-col="${index}" aria-label="Sort by ${label}">${label}<span class="sort-arrow">${arrow}</span></button></th>`;
   });
   html += "</tr></thead><tbody>";
@@ -568,7 +617,7 @@ function renderBatchHeatmap(modelData: ViewModel[]): void {
     html += `<tr><td>${escapeHtml(model.name)}</td>`;
     HEATMAP_SEQ_LENS.forEach((seqLen, colIndex) => {
       const reqs = getMaxReqs(model, seqLen);
-      const bg = reqs === 0 ? "#fee2e2" : heatColorInverse(reqs, colRanges[colIndex].min, colRanges[colIndex].max);
+      const bg = reqs === 0 ? "#f5f7f3" : heatColorInverse(reqs, colRanges[colIndex].min, colRanges[colIndex].max);
       const text = reqs === 0 ? "-" : reqs.toLocaleString();
       html += `<td style="background:${bg}">${text}</td>`;
     });
@@ -646,6 +695,21 @@ function bindClickHandlers(): void {
     const button = event.target.closest<HTMLButtonElement>("button");
     if (!button) return;
 
+    if (button.dataset.view) {
+      setView(button.dataset.view as ChartView);
+      return;
+    }
+    if (button.id === "reset-scenario") {
+      resetScenario();
+      render();
+      return;
+    }
+    if (button.id === "clear-filters") {
+      getEl<HTMLInputElement>("model-search").value = "";
+      getEl<HTMLSelectElement>("architecture-filter").value = "all";
+      render();
+      return;
+    }
     const benchmarkSeqLen = button.dataset.benchmarkSeqLen;
     if (benchmarkSeqLen) {
       setBenchmarkSeqLen(Number(benchmarkSeqLen));
@@ -689,30 +753,51 @@ async function main(): Promise<void> {
   try {
     bindClickHandlers();
     dataset = await loadDataset();
-    const defaults = dataset.defaults;
-    getEl<HTMLSelectElement>("dtype").value = defaults.kvDtype;
-    getEl<HTMLInputElement>("batch-gpu-memory").value = String(defaults.gpuMemoryGB);
-    getEl<HTMLSelectElement>("num-gpus").value = String(defaults.numGpus);
-    getEl<HTMLSelectElement>("weight-dtype").value = defaults.weightDtype;
-    getEl<HTMLInputElement>("benchmark-seq-len").value = String(defaults.seqLen);
-
-    viewModels = dataset.models.map((model, index) => ({
+    resetScenario();
+    viewModels = dataset.models.map((model) => ({
       ...model,
       result: calculateKVCache(model.architecture),
-      color: COLORS[index % COLORS.length],
     }));
-
-    for (const id of ["dtype", "num-gpus", "weight-dtype"]) {
+    const architectures = [...new Set(viewModels.map((model) => getModelType(model.result).label))].sort();
+    getEl("architecture-filter").innerHTML += architectures
+      .map((label) => `<option value="${escapeHtml(label)}">${escapeHtml(label)}</option>`).join("");
+    for (const id of ["dtype", "num-gpus", "weight-dtype", "architecture-filter", "log-scale"]) {
       getEl(id).addEventListener("change", render);
     }
-    getEl("batch-gpu-memory").addEventListener("input", render);
-    getEl("benchmark-seq-len").addEventListener("input", render);
-
+    for (const id of ["batch-gpu-memory", "benchmark-seq-len", "model-search"]) {
+      getEl(id).addEventListener("input", render);
+    }
+    getEl("benchmark-seq-len").addEventListener("change", () => {
+      getEl<HTMLInputElement>("benchmark-seq-len").value = String(getNumericInput("benchmark-seq-len"));
+      render();
+    });
+    document.querySelectorAll<HTMLInputElement>(".point-label-toggle").forEach((input) => {
+      input.addEventListener("change", () => {
+        showPointLabels = input.checked;
+        document.querySelectorAll<HTMLInputElement>(".point-label-toggle").forEach((toggle) => {
+          toggle.checked = showPointLabels;
+        });
+        render();
+      });
+    });
+    getEl("tab-footprint").parentElement!.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const views: ChartView[] = ["footprint", "benchmark", "size"];
+      const index = views.indexOf(activeView);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? 2 :
+        (index + (event.key === "ArrowRight" ? 1 : -1) + views.length) % views.length;
+      setView(views[next]);
+      getEl(`tab-${views[next]}`).focus();
+    });
     render();
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    getEl("data-status").textContent =
-      `${message}. Run bun run build and serve dist/ over HTTP for local testing.`;
+    console.error(error);
+    getEl("data-status").textContent = "Model data could not be loaded. Please refresh the page or try again later.";
+    getEl("filter-status").textContent = "Data unavailable";
+    getEl("no-results").hidden = false;
+    getEl("no-results").textContent = "We couldn’t load the model configurations. Please refresh to try again.";
+    for (const view of ["footprint", "benchmark", "size"]) getEl(`panel-${view}`).hidden = true;
   }
 }
 
