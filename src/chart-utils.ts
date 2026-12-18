@@ -9,19 +9,17 @@ export function readableLogTicks<T extends { value: number }>(ticks: T[]): T[] {
   return ticks.filter((_, index) => indexes.has(index));
 }
 
-/** Minimize cost (y), and maximize sessions or minimize parameter footprint (x).
+/** Minimize suite cost (x) and maximize intelligence (y).
  * Equal coordinates remain on the frontier; dominance needs one strict improvement.
  */
-export function costParetoFrontier<T extends { x: number; y: number }>(
+export function costIntelligenceFrontier<T extends { x: number; y: number }>(
   points: T[],
-  xDirection: "min" | "max",
 ): T[] {
   const valid = points.filter((point) =>
-    Number.isFinite(point.x) && point.x > 0 && Number.isFinite(point.y) && point.y >= 0,
+    Number.isFinite(point.x) && point.x >= 0 && Number.isFinite(point.y) && point.y >= 0,
   );
-  const betterX = (a: number, b: number) => xDirection === "max" ? a > b : a < b;
   return valid.filter((point) => !valid.some((other) =>
-    (other.x === point.x || betterX(other.x, point.x)) && other.y <= point.y &&
-    (betterX(other.x, point.x) || other.y < point.y),
+    other.x <= point.x && other.y >= point.y &&
+    (other.x < point.x || other.y > point.y),
   )).sort((a, b) => a.x - b.x);
 }

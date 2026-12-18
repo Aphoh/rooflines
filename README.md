@@ -9,11 +9,11 @@ The app is built from TypeScript and generated JSON. It can optionally pull Arti
 - KV-cache memory comparisons across manually curated LLM architectures
 - FP8 or native FP4 KV-cache capacity, with BF16 reference calculations
 - MLA, sliding-window, hybrid sliding, and hybrid linear-attention support
-- B200, B300, GB200, GB300, and VR200 hardware presets, with configurable attention DP
+- B200, B300, GB200, GB300 (default), and VR200 hardware presets, with configurable attention DP
 - Session capacity in GPU HBM (G1) and host DRAM (G2), after accounting for checkpoint weights in HBM
 - Intelligence vs G1/G2 session capacity scatter plot using cached Artificial Analysis data
-- Cost tab with Intelligence Index suite cost (USD) vs G1/G2 sessions, active parameters, and total parameters
-- Pareto frontiers favor lower cost and either more sessions or a smaller parameter footprint; missing costs are not estimated
+- Cost tab compares Intelligence Index against total benchmark suite cost (USD), independent of hardware and context settings
+- Its Pareto frontier favors lower cost and higher intelligence; models missing either value are omitted, not estimated
 - Typst-backed posts compiled into static HTML under `dist/posts/`
 
 ## Build
