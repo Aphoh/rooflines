@@ -124,9 +124,7 @@ Now let's think about G2. Imagine we have many users, and each user submits requ
 = Trajectory timing
 
 The unit we cache is not really a request, but a trajectory state. A trajectory alternates between model execution and external work:
-$
-  "model generation" -> "tool / environment work" -> "model generation" -> dots
-$
+#align(center)[Model generation $->$ tool / environment work $->$ model generation $->$ $dots$]
 
 Let $S$ be the model generation service time and $G$ be the time between generations while the trajectory is waiting on tool calls, environment work, or orchestration. In our traces, the tool-call gap is tightly concentrated enough that we can treat $G_i$ as a constant $G$ for a first-order model. For the Qwen3.5 122B / Slime+Dynamo / SweBench-pro trace:
 
