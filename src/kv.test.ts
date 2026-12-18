@@ -316,6 +316,7 @@ describe("KV cache math", () => {
       seqLen: 1000,
       gpuMemoryGB: 1,
       numGpus: 8,
+      attentionDpSize: 1,
       cpuMemoryGBPerGpu: 0,
       memoryUtilization: 1,
     });
@@ -435,5 +436,21 @@ describe("KV cache math", () => {
     expect(result.fp8).toBe(264);
     expect(getCapacity(architecture, result, scenario)?.kvBytesPerRequestTotal).toBe(136 * scenario.seqLen);
     expect(calculateKVCache({}).nativeKvDtype).toBe("fp8");
+  });
+
+  test("floors whole sessions within each DP group rather than pooling capacity across groups", () => {
+    const architecture = { total_params_b: 0, num_hidden_layers: 1, num_attention_heads: 1, head_dim: 512 };
+    const result = calculateKVCache(architecture);
+    const memory = { ...scenario, gpuMemoryGB: 0.75 / 1024, cpuMemoryGBPerGpu: 1 / 1024, memoryUtilization: 1 };
+
+    const twoGroups = getCapacity(architecture, result, { ...memory, attentionDpSize: 2 })!;
+    expect(twoGroups.kvBytesPerRequestPerGpu).toBe(512 * 1024);
+    expect(twoGroups.maxSessionsG1).toBe(2);
+    expect(twoGroups.maxSessionsG1G2).toBe(6);
+
+    const fullDp = getCapacity(architecture, result, memory)!;
+    expect(fullDp.kvBytesPerRequestPerGpu).toBe(1024 ** 2);
+    expect(fullDp.maxSessionsG1).toBe(0);
+    expect(fullDp.maxSessionsG1G2).toBe(4);
   });
 });

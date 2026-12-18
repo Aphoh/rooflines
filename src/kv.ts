@@ -604,13 +604,14 @@ export function getCapacity(
   const weightBytesPerGpu =
     (weightBytesTotal - attentionWeightBytes) / numGpus + attentionWeightBytesPerGpu;
   const kvBytesPerRequestTotal = getKVCacheAtSeqLen(result, scenario.seqLen, result.nativeKvDtype);
-  const kvBytesPerRequestPerGpu = kvBytesPerRequestTotal / numGpus;
+  const kvBytesPerRequestPerGpu = kvBytesPerRequestTotal / tp;
   const availableBytesPerGpu = Math.max(0, usableGpuMemoryBytes - weightBytesPerGpu);
   const g2AvailableBytesPerGpu = scenario.cpuMemoryGBPerGpu * 1024 ** 3 * scenario.memoryUtilization;
-  const storesSessions = weightBytesPerGpu <= usableGpuMemoryBytes && kvBytesPerRequestPerGpu > 0;
-  const maxSessionsG1 = storesSessions ? Math.floor(availableBytesPerGpu / kvBytesPerRequestPerGpu) : 0;
+  const storesSessions = weightBytesPerGpu <= usableGpuMemoryBytes && kvBytesPerRequestTotal > 0;
+  const maxSessionsG1 = storesSessions
+    ? dp * Math.floor((availableBytesPerGpu * tp) / kvBytesPerRequestTotal) : 0;
   const maxSessionsG1G2 = storesSessions
-    ? Math.floor((availableBytesPerGpu + g2AvailableBytesPerGpu) / kvBytesPerRequestPerGpu) : 0;
+    ? dp * Math.floor(((availableBytesPerGpu + g2AvailableBytesPerGpu) * tp) / kvBytesPerRequestTotal) : 0;
 
   return {
     maxRequests: maxSessionsG1G2,
