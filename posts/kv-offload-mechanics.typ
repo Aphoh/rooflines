@@ -63,8 +63,7 @@ We can think of our GPU as a queue which both takes in and completes requests at
     draw.content((x, y), text(weight: "bold", fill: stroke-color)[#label])
   }
 
-  align(center)[
-    #canvas({
+  let diagram = canvas({
       tier-box((0, 1.4), "G1", g1-color, g1-fill)
       tier-box((-3.1, -1.2), "G2", tier-color, tier-fill)
       tier-box((0, -1.2), "G3", tier-color, tier-fill)
@@ -109,8 +108,13 @@ We can think of our GPU as a queue which both takes in and completes requests at
         mark: (end: "stealth", fill: arrow-color, scale: 0.7),
       )
       draw.content((0.65, 0.55), anchor: "mid-west", text(size: 8pt, fill: arrow-color)[$R_"cache"$])
-    })
-  ]
+  })
+
+  // Fit the entire diagram, including Prefill and G4, to the article width.
+  layout(size => {
+    let factor = calc.min(1, size.width / measure(diagram).width)
+    align(center, scale(factor * 100%, reflow: true, diagram))
+  })
 }
 
 [_Queueing view of G1 with prefill input, decode output, and cache refill from lower tiers._]
