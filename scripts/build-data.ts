@@ -162,9 +162,9 @@ const dataset: ModelsDataset = {
   generatedAt: aaCache?.fetched_at || null,
   defaults: {
     seqLen: 131072,
-    gpuMemoryGB: 180,
-    cpuMemoryGBPerGpu: 256,
-    numGpus: 8,
+    gpuMemoryGB: 288,
+    cpuMemoryGBPerGpu: 240,
+    numGpus: 72,
     memoryUtilization: 0.9,
   },
   artificialAnalysis: {

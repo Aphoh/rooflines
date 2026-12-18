@@ -23,7 +23,7 @@
     th:first-child,td:first-child{width:190px;max-width:190px;white-space:normal;overflow-wrap:anywhere}
     @media(max-width:760px){th:first-child,td:first-child{min-width:125px;width:125px;max-width:125px}}
     .model-key{list-style:none;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:7px 16px;font-size:10px;color:var(--muted)}.model-key li{overflow-wrap:anywhere}.model-key strong{display:inline-flex;align-items:center;gap:4px}.model-key img{object-fit:contain;flex:none}.model-key li span{margin-left:7px}.model-key:empty{display:none}
-    .cost-plot{border-top:1px solid var(--line);padding-top:22px;margin-top:24px}.frontier-line{width:23px;border-top:2px dashed var(--green)}
+    .frontier-line{width:23px;border-top:2px dashed var(--green)}
     .hardware-rail{padding:30px 18px;border-left:1px solid var(--line);background:#fafbf8}
     .hardware-rail h2{font-size:13px;margin:0 0 12px}
     .hardware-presets{display:grid;gap:6px}
@@ -47,10 +47,10 @@
   <div class="workspace">
     <aside class="sidebar" aria-label="Serving scenario">
       <div class="side-title"><h2>Your serving scenario</h2><button type="button" class="text-btn" id="reset-scenario">Reset</button></div>
-      <div class="control"><label for="num-gpus">GPUs <span class="unit">count</span></label><select id="num-gpus"><option>1</option><option>2</option><option>4</option><option selected>8</option><option>16</option><option>32</option><option>64</option><option>72</option></select></div>
-      <div class="control"><label for="attention-dp-size">Attention DP <span id="attention-dp-size-value" class="unit">DP = 8 · TP = 1</span></label><input type="range" id="attention-dp-size" min="0" max="3" value="3" aria-valuetext="DP = 8 · TP = 1"></div>
-      <div class="control"><label for="batch-gpu-memory">G1 · HBM per GPU <span id="batch-gpu-memory-value" class="unit">180 GB</span></label><input type="range" id="batch-gpu-memory" min="1" max="288" value="180"><div class="preset-row"><button type="button" class="preset-btn" data-gpu-memory="80">80 GB</button><button type="button" class="preset-btn" data-gpu-memory="192">192 GB</button><button type="button" class="preset-btn" data-gpu-memory="288">288 GB</button></div></div>
-      <div class="control"><label for="cpu-memory">G2 · Host DRAM per GPU <span class="unit">GB</span></label><input type="number" id="cpu-memory" min="0" step="1" value="256"></div>
+      <div class="control"><label for="num-gpus">GPUs <span class="unit">count</span></label><select id="num-gpus"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>32</option><option>64</option><option selected>72</option></select></div>
+      <div class="control"><label for="attention-dp-size">Attention DP <span id="attention-dp-size-value" class="unit">DP = 72 · TP = 1</span></label><input type="range" id="attention-dp-size" min="0" max="11" value="11" aria-valuetext="DP = 72 · TP = 1"></div>
+      <div class="control"><label for="batch-gpu-memory">G1 · HBM per GPU <span id="batch-gpu-memory-value" class="unit">288 GB</span></label><input type="range" id="batch-gpu-memory" min="1" max="288" value="288"><div class="preset-row"><button type="button" class="preset-btn" data-gpu-memory="80">80 GB</button><button type="button" class="preset-btn" data-gpu-memory="192">192 GB</button><button type="button" class="preset-btn" data-gpu-memory="288" aria-pressed="true">288 GB</button></div></div>
+      <div class="control"><label for="cpu-memory">G2 · Host DRAM per GPU <span class="unit">GB</span></label><input type="number" id="cpu-memory" min="0" step="1" value="240"></div>
       <hr class="control-divider">
       <div class="control"><label for="benchmark-seq-len">Context length <span class="unit">tokens</span></label><input type="number" id="benchmark-seq-len" min="1" max="10000000" step="1" value="131072"><span id="benchmark-seq-len-value" hidden>131,072</span><div class="preset-row"><button type="button" class="preset-btn" data-benchmark-seq-len="131072">131K</button><button type="button" class="preset-btn" data-benchmark-seq-len="300000">300K</button><button type="button" class="preset-btn" data-benchmark-seq-len="500000">500K</button><button type="button" class="preset-btn" data-benchmark-seq-len="700000">700K</button></div></div>
       <hr class="control-divider">
@@ -85,29 +85,13 @@
           <div class="chart-caption"><span>The model key lists all plotted models. Hover or tap for details. Zero-capacity models are excluded.</span><span>Capacity ≠ throughput</span></div>
         </div>
         <div class="chart-panel" id="panel-cost" role="tabpanel" aria-labelledby="tab-cost" hidden>
-          <div class="panel-heading"><div><h2>What does the benchmark suite cost?</h2><p>Artificial Analysis Intelligence Index suite cost in USD, not self-hosted inference cost.</p></div><label class="check"><input type="checkbox" class="point-label-toggle" checked>Model labels</label></div>
+          <div class="panel-heading"><div><h2>Intelligence × suite cost</h2><p>Higher intelligence and lower cost are better (top-left). Cost is the USD to run the Artificial Analysis Intelligence Index suite, not self-hosted inference cost.</p></div><div class="chart-actions"><label class="check"><input type="checkbox" class="point-label-toggle" checked>Model labels</label><button type="button" class="download-btn" data-download-canvas="costChart" data-download-filename="intelligence-vs-suite-cost" data-download-title="Intelligence Index vs AA benchmark suite cost">Export PNG ↗</button></div></div>
           <p id="cost-status" class="status" role="status"></p>
           <div class="legend"><span><i class="frontier-line"></i>Pareto frontier · outlined points</span><span>Colors indicate attention architecture</span></div>
-          <section class="cost-plot" aria-labelledby="cost-sessions-heading">
-            <div class="panel-heading"><div><h3 id="cost-sessions-heading">Concurrent sessions × suite cost</h3><p>More sessions and lower cost are better (bottom-right). Capacity ≠ throughput.</p></div><button type="button" class="download-btn" data-download-canvas="costChartSessions" data-download-filename="suite-cost-vs-sessions" data-download-title="AA suite cost vs maximum sessions stored in G1/G2">PNG ↗</button></div>
-            <p id="costChartSessions-status" class="status" role="status"></p>
-            <div id="costChartSessions-empty" class="empty-state" hidden></div>
-            <div class="chart-container-tall" id="costChartSessions-wrap"><canvas id="costChartSessions" role="img" aria-label="Total benchmark suite cost in USD versus maximum sessions stored in G1/G2, with Pareto frontier. Lower cost and more sessions are better. Exact values are in the data tables below."></canvas></div>
-          </section>
-          <section class="cost-plot" aria-labelledby="cost-active-heading">
-            <div class="panel-heading"><div><h3 id="cost-active-heading">Active parameters × suite cost</h3><p>Smaller parameter footprint and lower cost are better (bottom-left).</p></div><button type="button" class="download-btn" data-download-canvas="costChartActive" data-download-filename="suite-cost-vs-active-params" data-download-title="AA suite cost vs active parameters">PNG ↗</button></div>
-            <p id="costChartActive-status" class="status" role="status"></p>
-            <div id="costChartActive-empty" class="empty-state" hidden></div>
-            <div class="chart-container-tall" id="costChartActive-wrap"><canvas id="costChartActive" role="img" aria-label="Total benchmark suite cost in USD versus active parameters in billions, with Pareto frontier. Lower cost and fewer parameters are better. Exact values are in the model details table below."></canvas></div>
-          </section>
-          <section class="cost-plot" aria-labelledby="cost-total-heading">
-            <div class="panel-heading"><div><h3 id="cost-total-heading">Total parameters × suite cost</h3><p>Smaller parameter footprint and lower cost are better (bottom-left).</p></div><button type="button" class="download-btn" data-download-canvas="costChartTotal" data-download-filename="suite-cost-vs-total-params" data-download-title="AA suite cost vs total parameters">PNG ↗</button></div>
-            <p id="costChartTotal-status" class="status" role="status"></p>
-            <div id="costChartTotal-empty" class="empty-state" hidden></div>
-            <div class="chart-container-tall" id="costChartTotal-wrap"><canvas id="costChartTotal" role="img" aria-label="Total benchmark suite cost in USD versus total parameters in billions, with Pareto frontier. Lower cost and fewer parameters are better. Exact values are in the model details table below."></canvas></div>
-          </section>
-          <ul class="model-key" id="cost-model-key" aria-label="Cost charts model key"></ul>
-          <div class="chart-caption"><span>Frontiers use the plotted, filtered models, without controlling for intelligence. X axes are logarithmic; cost starts at $0. Lines connect observed models, not estimates.</span><span>Missing costs and zero-capacity models are omitted from their respective plots.</span></div>
+          <div id="costChart-empty" class="empty-state" hidden>No models with both suite cost and Intelligence Index are available. Try clearing your filters.</div>
+          <div class="chart-container-tall" id="costChart-wrap"><canvas id="costChart" role="img" aria-label="Artificial Analysis Intelligence Index versus total benchmark suite cost in USD, with Pareto frontier. Lower cost and higher intelligence are better. Exact values are in the model details table below."></canvas></div>
+          <ul class="model-key" id="cost-model-key" aria-label="Cost versus intelligence model key"></ul>
+          <div class="chart-caption"><span>The frontier highlights the best cost–intelligence tradeoffs among the filtered models. Both axes are linear; cost starts at $0. Lines connect observed models, not estimates.</span><span>Hardware and context settings do not affect this comparison. Missing cost or intelligence values are omitted.</span></div>
         </div>
       </section>
       <section class="data-section" aria-labelledby="data-heading">
@@ -126,10 +110,10 @@
     <aside class="hardware-rail" aria-label="Hardware selector">
       <h2>Hardware presets</h2>
       <div class="hardware-presets">
-        <button type="button" class="preset-btn" data-hardware="B200" aria-pressed="true"><strong>B200</strong><span>8 GPUs · 180 GB G1</span><span>256 GB G2 per GPU</span></button>
+        <button type="button" class="preset-btn" data-hardware="B200" aria-pressed="false"><strong>B200</strong><span>8 GPUs · 180 GB G1</span><span>256 GB G2 per GPU</span></button>
         <button type="button" class="preset-btn" data-hardware="B300" aria-pressed="false"><strong>B300</strong><span>8 GPUs · 288 GB G1</span><span>256 GB G2 per GPU</span></button>
         <button type="button" class="preset-btn" data-hardware="GB200" aria-pressed="false"><strong>GB200</strong><span>72 GPUs · 192 GB G1</span><span>240 GB G2 per GPU</span></button>
-        <button type="button" class="preset-btn" data-hardware="GB300" aria-pressed="false"><strong>GB300</strong><span>72 GPUs · 288 GB G1</span><span>240 GB G2 per GPU</span></button>
+        <button type="button" class="preset-btn" data-hardware="GB300" aria-pressed="true"><strong>GB300</strong><span>72 GPUs · 288 GB G1</span><span>240 GB G2 per GPU</span></button>
         <button type="button" class="preset-btn" data-hardware="VR200" aria-pressed="false"><strong>VR200</strong><span>72 GPUs · 288 GB G1</span><span>384 GB G2 per GPU</span></button>
       </div>
     </aside>

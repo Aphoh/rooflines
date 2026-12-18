@@ -1,5 +1,5 @@
 import { escapeHtml, formatBytes, formatMetric, formatNumber } from "./format";
-import { costParetoFrontier, readableLogTicks as selectLogTicks } from "./chart-utils";
+import { costIntelligenceFrontier, readableLogTicks as selectLogTicks } from "./chart-utils";
 import { LAB_LOGO_URLS, modelLabel } from "./model-labels";
 import Chart from "chart.js/auto";
 import {
@@ -49,7 +49,7 @@ let attentionDpOptions = [1, 2, 4, 8];
 let dataset: ModelsDataset | null = null;
 let viewModels: ViewModel[] = [];
 let barChart: any = null;
-const costCharts = new Map<string, Chart>();
+let costChart: Chart | null = null;
 let benchmarkChart: any = null;
 let kvSortState = { col: HEATMAP_SEQ_LENS.length - 1, asc: true };
 let batchSortState = { col: HEATMAP_SEQ_LENS.length - 1, asc: false };
@@ -296,9 +296,9 @@ function downloadChart(canvasId: string, filename: string, title: string): void 
   ctx.fillText(title, exportCanvas.width / 2, 40);
   ctx.font = '16px -apple-system, BlinkMacSystemFont, sans-serif';
   const scenario = getScenario();
-  const caption = canvasId === "benchmarkChart" || canvasId === "costChartSessions"
+  const caption = canvasId === "benchmarkChart"
     ? `${scenario.numGpus} GPUs · ${scenario.gpuMemoryGB} GB G1 + ${scenario.cpuMemoryGBPerGpu} GB G2 per GPU · DP ${scenario.attentionDpSize} · ${scenario.seqLen.toLocaleString()} context`
-    : canvasId.startsWith("costChart") ? "AA Intelligence Index suite cost (USD) · smaller parameter footprint and lower cost are better"
+    : canvasId === "costChart" ? "AA Intelligence Index suite cost (USD) · lower cost and higher intelligence are better"
     : `FP8 or native FP4 KV · ${BYTES_PER_TOKEN_REFERENCE_SEQ_LEN.toLocaleString()}-token reference context`;
   ctx.fillText(caption, exportCanvas.width / 2, 76, exportCanvas.width - 24);
   const previousLabels = showPointLabels;
@@ -381,7 +381,7 @@ function render(): void {
   if (modelData.length > 0) {
     if (activeView === "footprint") renderBarChart(modelData);
     if (activeView === "benchmark") renderBenchmarkChart(modelData);
-    if (activeView === "cost") renderCostCharts(modelData);
+    if (activeView === "cost") renderCostChart(modelData);
   }
   renderKVHeatmap(modelData);
   renderBatchHeatmap(modelData);
@@ -477,50 +477,30 @@ const usd = (value: number) => new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2,
 }).format(value);
 
-function renderCostCharts(modelData: ViewModel[]): void {
-  const scenario = getScenario();
-  const modelsWithCost = modelData.filter((model) => {
-    const cost = model.artificialAnalysis?.totalSuiteCostUsd;
-    return cost !== undefined && Number.isFinite(cost) && cost >= 0;
+function renderCostChart(modelData: ViewModel[]): void {
+  costChart?.destroy();
+  costChart = null;
+  const points = modelData.flatMap((model) => {
+    const x = model.artificialAnalysis?.totalSuiteCostUsd;
+    const y = model.artificialAnalysis?.intelligenceIndex;
+    if (x === undefined || y === undefined || !Number.isFinite(x) || x < 0 ||
+      !Number.isFinite(y) || y < 0) return [];
+    return [{ x, y, name: model.name, model }];
   });
-  const missingCount = modelData.length - modelsWithCost.length;
-  getEl("cost-status").textContent = `${modelsWithCost.length} of ${modelData.length} filtered models have suite cost data.` +
-    (missingCount ? ` ${missingCount} without cost data omitted; costs are not estimated.` : "");
-
-  const plots = [
-    { id: "Sessions", label: "Max sessions stored in G1/G2", direction: "max" as const },
-    { id: "Active", label: "Active parameters (B)", direction: "min" as const },
-    { id: "Total", label: "Total parameters (B)", direction: "min" as const },
-  ];
-  const plottedModels = new Set<ViewModel>();
-  for (const plot of plots) {
-    const canvasId = `costChart${plot.id}`;
-    costCharts.get(canvasId)?.destroy();
-    costCharts.delete(canvasId);
-    const points = modelsWithCost.flatMap((model) => {
-      const capacity = plot.id === "Sessions" ? capacityForModel(model, scenario) : null;
-      const x = plot.id === "Sessions" ? capacity?.maxSessionsG1G2 :
-        plot.id === "Active" ? model.architecture.active_params_b : model.architecture.total_params_b;
-      if (x === undefined || !Number.isFinite(x) || x <= 0) return [];
-      plottedModels.add(model);
-      return [{ x, y: model.artificialAnalysis!.totalSuiteCostUsd!, name: model.name, model, capacity }];
-    });
-    const frontier = costParetoFrontier(points, plot.direction);
-    const frontierPoints = new Set(frontier);
-    const empty = points.length === 0;
-    getEl(`${canvasId}-wrap`).hidden = empty;
-    getEl(`${canvasId}-empty`).hidden = !empty;
-    getEl(`${canvasId}-empty`).textContent = modelsWithCost.length === 0
-      ? "No suite cost data is available for these models. Try clearing your filters."
-      : plot.id === "Sessions" ? "No model with suite cost data fits this scenario. Try more GPUs, more memory, or a shorter context."
-      : "No parameter counts are available for these models.";
-    getEl(`${canvasId}-status`).textContent = `${points.length} plotted · ${frontier.length} on the Pareto frontier` +
-      (plot.id === "Sessions" ? ` · ${scenario.seqLen.toLocaleString()} tokens · ${scenario.numGpus} GPUs · ${scenario.gpuMemoryGB} GB G1 + ${scenario.cpuMemoryGBPerGpu} GB G2 per GPU · attention DP ${scenario.attentionDpSize}.` : ".");
-    document.querySelector<HTMLButtonElement>(`[data-download-canvas="${canvasId}"]`)!.disabled = empty;
-    if (empty) continue;
-    const ctx = getEl<HTMLCanvasElement>(canvasId).getContext("2d");
-    if (!ctx) continue;
-    costCharts.set(canvasId, new Chart(ctx, {
+  const frontier = costIntelligenceFrontier(points);
+  const frontierPoints = new Set(frontier);
+  const missingCount = modelData.length - points.length;
+  getEl("cost-status").textContent = `${points.length} of ${modelData.length} filtered models plotted · ${frontier.length} on the Pareto frontier.` +
+    (missingCount ? ` ${missingCount} missing suite cost or Intelligence Index omitted; values are not estimated.` : "");
+  const empty = points.length === 0;
+  getEl("costChart-wrap").hidden = empty;
+  getEl("costChart-empty").hidden = !empty;
+  document.querySelector<HTMLButtonElement>('[data-download-canvas="costChart"]')!.disabled = empty;
+  renderModelKey("cost-model-key", points.map((point) => point.model));
+  if (empty) return;
+  const ctx = getEl<HTMLCanvasElement>("costChart").getContext("2d");
+  if (!ctx) return;
+  costChart = new Chart(ctx, {
       type: "scatter",
       data: {
         datasets: [
@@ -554,10 +534,8 @@ function renderCostCharts(modelData: ViewModel[]): void {
                 const point = context.raw;
                 return [
                   point.name,
-                  `AA suite cost: ${usd(point.y)}`,
-                  `${plot.label}: ${point.x.toLocaleString()}`,
-                  ...(point.capacity ? [`G1 alone: ${point.capacity.maxSessionsG1.toLocaleString()} sessions`] : []),
-                  `Intelligence Index: ${formatMetric(point.model.artificialAnalysis?.intelligenceIndex)}`,
+                  `AA suite cost: ${usd(point.x)}`,
+                  `Intelligence Index: ${formatMetric(point.y)}`,
                   frontierPoints.has(point) ? "Pareto frontier" : "Dominated in this comparison",
                 ];
               },
@@ -566,20 +544,17 @@ function renderCostCharts(modelData: ViewModel[]): void {
         },
         scales: {
           x: {
-            type: "logarithmic", title: { display: true, text: plot.label },
-            afterBuildTicks: readableLogTicks,
-            ticks: { maxTicksLimit: 5, minRotation: 0, maxRotation: 0, autoSkipPadding: 20, callback: compactTick },
+            beginAtZero: true, title: { display: true, text: "Total suite cost (USD) ←" },
+            ticks: { maxTicksLimit: 5, minRotation: 0, maxRotation: 0, callback: (value) => `$${compactTick(value)}` },
           },
           y: {
-            beginAtZero: true, title: { display: true, text: "Total suite cost (USD) ↓" },
-            ticks: { maxTicksLimit: 6, callback: (value) => `$${compactTick(value)}` },
+            title: { display: true, text: "Intelligence Index ↑" },
+            ticks: { maxTicksLimit: 6, precision: 0 },
           },
         },
       },
-      plugins: [pointLabelPlugin(`${canvasId}-labels`)],
-    }));
-  }
-  renderModelKey("cost-model-key", [...plottedModels]);
+      plugins: [pointLabelPlugin("cost-model-labels")],
+    });
 }
 
 function renderBenchmarkChart(modelData: ViewModel[]): void {
