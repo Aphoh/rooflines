@@ -492,12 +492,7 @@ function renderScatterChart(
           afterBuildTicks: readableLogTicks,
           ticks: {
             maxTicksLimit: 5, minRotation: 0, maxRotation: 0, autoSkipPadding: 16,
-            callback: (value: string | number) => {
-              const numericValue = Number(value);
-              return [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].includes(numericValue)
-                ? `${numericValue}B`
-                : "";
-            },
+            callback: (value: string | number) => `${formatNumber(Number(value))}B`,
           },
         },
         y: {
