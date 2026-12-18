@@ -23,6 +23,8 @@
     th:first-child,td:first-child{width:190px;max-width:190px;white-space:normal;overflow-wrap:anywhere}
     @media(max-width:760px){th:first-child,td:first-child{min-width:125px;width:125px;max-width:125px}}
     .model-key{list-style:none;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:7px 16px;font-size:10px;color:var(--muted)}.model-key li{overflow-wrap:anywhere}.model-key strong{display:inline-flex;align-items:center;gap:4px}.model-key img{object-fit:contain;flex:none}.model-key li span{margin-left:7px}.model-key:empty{display:none}
+    .benchmark-selector{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 24px;border-bottom:1px solid var(--line);font-size:11px}.benchmark-selector p{margin:0;color:var(--muted)}.benchmark-versions{display:inline-flex;gap:4px}.benchmark-versions button{min-width:55px;min-height:34px}.benchmark-versions button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}.benchmark-selector small{color:var(--muted)}
+    @media(max-width:760px){.benchmark-selector{padding:14px 16px}.benchmark-selector p{flex-basis:100%}}
     .frontier-line{width:23px;border-top:2px dashed var(--green)}
     .hardware-rail{padding:30px 18px;border-left:1px solid var(--line);background:#fafbf8}
     .hardware-rail h2{font-size:13px;margin:0 0 12px}
@@ -63,6 +65,14 @@
           <button type="button" class="tab" id="tab-footprint" role="tab" aria-controls="panel-footprint" aria-selected="false" tabindex="-1" data-view="footprint">KV footprint</button>
           <button type="button" class="tab" id="tab-cost" role="tab" aria-controls="panel-cost" aria-selected="false" tabindex="-1" data-view="cost">Cost</button>
         </div>
+        <div class="benchmark-selector">
+          <span id="benchmark-version-label">AA benchmark</span>
+          <div class="benchmark-versions" role="group" aria-labelledby="benchmark-version-label">
+            <button type="button" class="preset-btn" data-benchmark-version="5.1" aria-pressed="true">v5.1</button>
+            <button type="button" class="preset-btn" data-benchmark-version="5.0" aria-pressed="false">v5.0</button>
+          </div>
+          <p>Applies to Intelligence, Cost, and benchmark data below. Versions are never mixed.</p>
+        </div>
         <div class="filters">
           <div class="search-wrap"><svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="m12 12 5 5" stroke="currentColor" stroke-width="1.5"/></svg><input id="model-search" type="search" placeholder="Find a model…" aria-label="Search models" autocomplete="off"></div>
           <select id="architecture-filter" aria-label="Filter by attention architecture"><option value="all">All architectures</option></select>
@@ -95,7 +105,7 @@
         </div>
       </section>
       <section class="data-section" aria-labelledby="data-heading">
-        <div class="section-heading"><h2 id="data-heading">Behind the charts</h2><span>Inspect the numbers. Compare across context lengths.</span></div>
+        <div class="section-heading"><h2 id="data-heading">Behind the charts · AA <b data-benchmark-version-label>v5.1</b></h2><span>Inspect the numbers. Compare across context lengths.</span></div>
         <details class="data-card"><summary>KV-cache memory per session</summary><div class="detail-content"><p>Session KV/state before sharding, using FP8 or the model’s native FP4. Select a column to sort. Scroll horizontally for more contexts.</p><div class="table-scroll" tabindex="0" role="region" aria-label="KV-cache memory comparison"><div id="kvHeatmap"></div></div></div></details>
         <details class="data-card"><summary>Max sessions stored in G1/G2</summary><div class="detail-content"><p>Uses your hardware and attention DP settings. A dash means no session fits or the context exceeds the model’s limit.</p><div class="table-scroll" tabindex="0" role="region" aria-label="G1/G2 session capacity comparison"><div id="batchHeatmap"></div></div></div></details>
         <details class="data-card"><summary>Model architecture & benchmark data</summary><div class="detail-content"><p>Memory units use powers of 1024. F = full attention, S = sliding or sparse, L = linear, C = compressed. * Sliding cache is bounded. Dash = unavailable. AA suite cost is the total USD cost of the Intelligence Index benchmark suite, not token pricing or self-hosted cost.</p><div class="table-wrap" tabindex="0" role="region" aria-label="Model architecture and benchmark data"><table class="model-details-table"><thead><tr><th scope="col">Model</th><th scope="col">Type</th><th scope="col">Layers</th><th scope="col">KV heads</th><th scope="col">Head dim</th><th scope="col">100K BF16 B/tok</th><th scope="col">100K native KV B/tok</th><th scope="col">128K BF16</th><th scope="col">128K native KV</th><th scope="col">AA intel</th><th scope="col">Tok/s</th><th scope="col" title="Time to first token">TTFT (s)</th><th scope="col">$/1M</th><th scope="col">Active params (B)</th><th scope="col">Total params (B)</th><th scope="col">AA suite cost (USD)</th></tr></thead><tbody id="model-tbody"></tbody></table></div></div></details>

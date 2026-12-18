@@ -128,10 +128,12 @@ export interface ArtificialAnalysisBenchmark {
   meanTimeToFirstTokenSeconds?: number;
 }
 
+export type BenchmarkVersion = "5.1" | "5.0";
+
 export interface NormalizedModel {
   name: string;
   architecture: ModelArchitecture;
-  artificialAnalysis: ArtificialAnalysisBenchmark | null;
+  artificialAnalysisByVersion: Record<BenchmarkVersion, ArtificialAnalysisBenchmark | null>;
 }
 
 export interface ModelsDataset {
@@ -143,14 +145,14 @@ export interface ModelsDataset {
     numGpus: number;
     memoryUtilization: number;
   };
-  artificialAnalysis: {
+  artificialAnalysisByVersion: Record<BenchmarkVersion, {
     source: string;
     attributionUrl: string;
     fetchedAt: string | null;
     modelCount: number;
     matchedModelCount: number;
     promptOptions?: unknown;
-  };
+  }>;
   models: NormalizedModel[];
 }
 

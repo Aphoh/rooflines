@@ -10,6 +10,7 @@ import {
 } from "./kv";
 import type {
   ArtificialAnalysisBenchmark,
+  BenchmarkVersion,
   CapacityScenario,
   KvCacheResult,
   ModelsDataset,
@@ -33,6 +34,7 @@ const CHART_VIEWS = ["benchmark", "footprint", "cost"] as const;
 type ChartView = typeof CHART_VIEWS[number];
 let activeView: ChartView = CHART_VIEWS[0];
 let showPointLabels = true;
+let benchmarkVersion: BenchmarkVersion = "5.1";
 
 const HEATMAP_SEQ_LENS = [1024, 4096, 16384, 32768, 65536, 100000, 131072];
 const HEATMAP_SEQ_LABELS = ["1K", "4K", "16K", "32K", "64K", "100K", "128K"];
@@ -54,6 +56,10 @@ let benchmarkChart: any = null;
 let kvSortState = { col: HEATMAP_SEQ_LENS.length - 1, asc: true };
 let batchSortState = { col: HEATMAP_SEQ_LENS.length - 1, asc: false };
 let lastModelData: ViewModel[] = [];
+
+function benchmarkFor(model: NormalizedModel): ArtificialAnalysisBenchmark | null {
+  return model.artificialAnalysisByVersion[benchmarkVersion];
+}
 
 function getEl<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -267,6 +273,10 @@ const compactTick = (value: string | number) =>
   new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Number(value));
 
 function downloadChart(canvasId: string, filename: string, title: string): void {
+  if (canvasId === "benchmarkChart" || canvasId === "costChart") {
+    title += ` · AA v${benchmarkVersion}`;
+    filename += `-v${benchmarkVersion}`;
+  }
   const canvas = getEl<HTMLCanvasElement>(canvasId);
   const titleHeight = 106;
   const keyId = canvasId === "benchmarkChart" ? "benchmark-model-key" :
@@ -339,10 +349,10 @@ function downloadChart(canvasId: string, filename: string, title: string): void 
 
 function renderStatus(): void {
   if (!dataset) return;
-  const meta = dataset.artificialAnalysis;
+  const meta = dataset.artificialAnalysisByVersion[benchmarkVersion];
   const fetched = meta.fetchedAt ? new Date(meta.fetchedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null;
   getEl("data-status").textContent = `${dataset.models.length} curated model configurations. ` +
-    (fetched ? `Benchmark snapshot: ${fetched} · ${meta.matchedModelCount} matched models.` : "No cached benchmark snapshot in this build.");
+    (fetched ? `AA v${benchmarkVersion} snapshot: ${fetched} · ${meta.matchedModelCount} matched models.` : `No cached AA v${benchmarkVersion} snapshot in this build.`);
   getEl("aa-attribution").innerHTML =
     `Benchmark data: <a href="${escapeHtml(meta.attributionUrl)}">Artificial Analysis ↗</a>. Missing scores are not estimated.`;
 }
@@ -363,6 +373,14 @@ function filteredModels(): ViewModel[] {
 
 function render(): void {
   if (!dataset) return;
+  document.querySelectorAll<HTMLButtonElement>("[data-benchmark-version]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.benchmarkVersion === benchmarkVersion));
+  });
+  document.querySelectorAll<HTMLElement>("[data-benchmark-version-label]").forEach((element) => {
+    element.textContent = `v${benchmarkVersion}`;
+  });
+  getEl("benchmarkChart").setAttribute("aria-label", `Artificial Analysis Intelligence Index v${benchmarkVersion} versus maximum sessions stored in G1/G2. Values are in the model details table.`);
+  getEl("costChart").setAttribute("aria-label", `Artificial Analysis Intelligence Index v${benchmarkVersion} versus v${benchmarkVersion} benchmark suite cost in USD, with Pareto frontier. Values are in the model details table.`);
   updateScenarioLabels();
   const modelData = filteredModels().sort((a, b) =>
     effectiveBytesPerToken(a, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN) -
@@ -481,8 +499,9 @@ function renderCostChart(modelData: ViewModel[]): void {
   costChart?.destroy();
   costChart = null;
   const points = modelData.flatMap((model) => {
-    const x = model.artificialAnalysis?.totalSuiteCostUsd;
-    const y = model.artificialAnalysis?.intelligenceIndex;
+    const aa = benchmarkFor(model);
+    const x = aa?.totalSuiteCostUsd;
+    const y = aa?.intelligenceIndex;
     if (x === undefined || y === undefined || !Number.isFinite(x) || x < 0 ||
       !Number.isFinite(y) || y < 0) return [];
     return [{ x, y, name: model.name, model }];
@@ -490,11 +509,12 @@ function renderCostChart(modelData: ViewModel[]): void {
   const frontier = costIntelligenceFrontier(points);
   const frontierPoints = new Set(frontier);
   const missingCount = modelData.length - points.length;
-  getEl("cost-status").textContent = `${points.length} of ${modelData.length} filtered models plotted · ${frontier.length} on the Pareto frontier.` +
+  getEl("cost-status").textContent = `AA v${benchmarkVersion} · ${points.length} of ${modelData.length} filtered models plotted · ${frontier.length} on the Pareto frontier.` +
     (missingCount ? ` ${missingCount} missing suite cost or Intelligence Index omitted; values are not estimated.` : "");
   const empty = points.length === 0;
   getEl("costChart-wrap").hidden = empty;
   getEl("costChart-empty").hidden = !empty;
+  getEl("costChart-empty").textContent = `No models with both v${benchmarkVersion} suite cost and Intelligence Index are available. Missing values are not borrowed from other versions. Try clearing your filters.`;
   document.querySelector<HTMLButtonElement>('[data-download-canvas="costChart"]')!.disabled = empty;
   renderModelKey("cost-model-key", points.map((point) => point.model));
   if (empty) return;
@@ -534,8 +554,8 @@ function renderCostChart(modelData: ViewModel[]): void {
                 const point = context.raw;
                 return [
                   point.name,
-                  `AA suite cost: ${usd(point.x)}`,
-                  `Intelligence Index: ${formatMetric(point.y)}`,
+                  `AA v${benchmarkVersion} suite cost: ${usd(point.x)}`,
+                  `Intelligence Index v${benchmarkVersion}: ${formatMetric(point.y)}`,
                   frontierPoints.has(point) ? "Pareto frontier" : "Dominated in this comparison",
                 ];
               },
@@ -544,11 +564,11 @@ function renderCostChart(modelData: ViewModel[]): void {
         },
         scales: {
           x: {
-            beginAtZero: true, title: { display: true, text: "Total suite cost (USD) ←" },
+            beginAtZero: true, title: { display: true, text: `v${benchmarkVersion} suite cost (USD) ←` },
             ticks: { maxTicksLimit: 5, minRotation: 0, maxRotation: 0, callback: (value) => `$${compactTick(value)}` },
           },
           y: {
-            title: { display: true, text: "Intelligence Index ↑" },
+            title: { display: true, text: `Intelligence Index v${benchmarkVersion} ↑` },
             ticks: { maxTicksLimit: 6, precision: 0 },
           },
         },
@@ -566,7 +586,7 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
   const rows = modelData
     .map((model) => ({
       model,
-      aa: model.artificialAnalysis,
+      aa: benchmarkFor(model),
       capacity: capacityForModel(model, scenario),
     }))
     .filter(
@@ -588,15 +608,15 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
   document.querySelector<HTMLButtonElement>('[data-download-canvas="benchmarkChart"]')!.disabled = empty;
   if (empty) {
     getEl("benchmark-status").textContent = "";
-    const hasScores = modelData.some((model) => model.artificialAnalysis?.intelligenceIndex !== undefined);
+    const hasScores = modelData.some((model) => benchmarkFor(model)?.intelligenceIndex !== undefined);
     getEl("benchmark-empty").textContent = hasScores
       ? "No scored model fits this scenario. Try more GPUs, more memory, or a shorter context."
-      : "No intelligence scores are available for these models in this benchmark snapshot. Try clearing your filters.";
+      : `No v${benchmarkVersion} intelligence scores are available for these models. Missing values are not borrowed from other versions. Try clearing your filters.`;
     return;
   }
 
   getEl("benchmark-status").textContent =
-    `Showing ${rows.length} models at ${scenario.seqLen.toLocaleString()} tokens, ${scenario.numGpus} GPUs with ${scenario.gpuMemoryGB} GB G1 + ${scenario.cpuMemoryGBPerGpu} GB G2 per GPU, attention DP ${scenario.attentionDpSize}.`;
+    `AA v${benchmarkVersion} · Showing ${rows.length} of ${modelData.length} models at ${scenario.seqLen.toLocaleString()} tokens, ${scenario.numGpus} GPUs with ${scenario.gpuMemoryGB} GB G1 + ${scenario.cpuMemoryGBPerGpu} GB G2 per GPU, attention DP ${scenario.attentionDpSize}. Missing scores or models that do not fit are omitted.`;
 
   benchmarkChart = new Chart(ctx, {
     type: "scatter",
@@ -629,7 +649,7 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
             label: (context: any) => {
               const row = context.raw.row;
               return [
-                `${row.model.name}: ${context.raw.y} intelligence`,
+                `${row.model.name}: ${context.raw.y} intelligence (v${benchmarkVersion})`,
                 `G1+G2 sessions: ${row.capacity.maxSessionsG1G2.toLocaleString()}`,
                 `G1 (HBM) alone: ${row.capacity.maxSessionsG1.toLocaleString()} · G2 (CPU) adds ${(row.capacity.maxSessionsG1G2 - row.capacity.maxSessionsG1).toLocaleString()}`,
                 `KV/session/GPU: ${formatBytes(row.capacity.kvBytesPerRequestPerGpu)} (${row.model.result.nativeKvDtype.toUpperCase()})`,
@@ -649,7 +669,7 @@ function renderBenchmarkChart(modelData: ViewModel[]): void {
           ticks: { maxTicksLimit: 5, minRotation: 0, maxRotation: 0, autoSkipPadding: 20, callback: compactTick },
         },
         y: {
-          title: { display: true, text: "Artificial Analysis Intelligence Index" },
+          title: { display: true, text: `AA Intelligence Index v${benchmarkVersion}` },
         },
       },
     },
@@ -784,7 +804,7 @@ function renderTable(modelData: ViewModel[]): void {
         result.fixedPerRequest > 0
           ? ` <span class="muted">+${formatBytes(result.fixedPerRequest)}/req</span>`
           : "";
-      const aa = model.artificialAnalysis;
+      const aa = benchmarkFor(model);
 
       const headDimInfo =
         result.vHeadDim !== result.headDim ? `${result.headDim}+${result.vHeadDim}v` : result.headDim;
@@ -816,6 +836,12 @@ function bindClickHandlers(): void {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest<HTMLButtonElement>("button");
     if (!button) return;
+
+    if (button.dataset.benchmarkVersion === "5.1" || button.dataset.benchmarkVersion === "5.0") {
+      benchmarkVersion = button.dataset.benchmarkVersion;
+      render();
+      return;
+    }
 
     if (button.dataset.view) {
       setView(button.dataset.view as ChartView);

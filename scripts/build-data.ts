@@ -1,6 +1,7 @@
 import { expandLayerPattern } from "../src/kv";
 import type {
   ArtificialAnalysisBenchmark,
+  BenchmarkVersion,
   ManualModel,
   ModelArchitecture,
   ModelsDataset,
@@ -8,7 +9,7 @@ import type {
 import { AA_MODELS_URL } from "./aa-api";
 
 const MANUAL_MODELS_PATH = "data/models.manual.json";
-const AA_CACHE_PATH = "data/aa-cache.json";
+const AA_CACHE_PATHS = { "5.1": "data/aa-cache.json", "5.0": "data/aa-cache-v5.0.json" } as const;
 const OUTPUT_PATH = "dist/data/models.json";
 const AA_ATTRIBUTION_URL = "https://artificialanalysis.ai/";
 
@@ -31,6 +32,7 @@ interface RawArtificialAnalysisModel {
 }
 
 interface ArtificialAnalysisCache {
+  intelligence_index_version?: number;
   fetched_at?: string;
   source?: string;
   prompt_options?: unknown;
@@ -139,27 +141,41 @@ function normalizeArchitecture(architecture: ModelArchitecture): ModelArchitectu
 }
 
 const manualModels = await readJson<ManualModel[]>(MANUAL_MODELS_PATH);
-const aaCache = await readOptionalJson<ArtificialAnalysisCache>(AA_CACHE_PATH);
-const aaModels = (aaCache?.data || [])
-  .map(normalizeArtificialAnalysisModel)
-  .filter((model): model is ArtificialAnalysisBenchmark => model !== null);
-const aaIndex = buildArtificialAnalysisIndex(aaModels);
+const versions = Object.keys(AA_CACHE_PATHS) as BenchmarkVersion[];
+const snapshots = Object.fromEntries(await Promise.all(versions.map(async (version) => {
+  const cache = await readOptionalJson<ArtificialAnalysisCache>(AA_CACHE_PATHS[version]);
+  if (cache && cache.intelligence_index_version !== Number(version)) {
+    throw new Error(`${AA_CACHE_PATHS[version]} must contain Intelligence Index v${version}; got ${cache.intelligence_index_version}`);
+  }
+  const aaModels = (cache?.data || [])
+    .map(normalizeArtificialAnalysisModel)
+    .filter((model): model is ArtificialAnalysisBenchmark => model !== null);
+  return [version, { cache, aaModels, index: buildArtificialAnalysisIndex(aaModels), matchedModelCount: 0 }];
+}))) as Record<BenchmarkVersion, {
+  cache: ArtificialAnalysisCache | null;
+  aaModels: ArtificialAnalysisBenchmark[];
+  index: ReturnType<typeof buildArtificialAnalysisIndex>;
+  matchedModelCount: number;
+}>;
 
-let matchedModelCount = 0;
 const models = manualModels.map((manual) => {
-  const artificialAnalysis =
-    matchArtificialAnalysisModel(manual, aaIndex) ?? manual.artificialAnalysisFallback ?? null;
-  if (artificialAnalysis) matchedModelCount += 1;
+  const artificialAnalysisByVersion = Object.fromEntries(versions.map((version) => {
+    const snapshot = snapshots[version];
+    // Unversioned manual fallbacks must never backfill another benchmark suite.
+    const match = matchArtificialAnalysisModel(manual, snapshot.index);
+    if (match) snapshot.matchedModelCount += 1;
+    return [version, match];
+  })) as Record<BenchmarkVersion, ArtificialAnalysisBenchmark | null>;
 
   return {
     name: manual.name,
     architecture: normalizeArchitecture(manual.architecture),
-    artificialAnalysis,
+    artificialAnalysisByVersion,
   };
 });
 
 const dataset: ModelsDataset = {
-  generatedAt: aaCache?.fetched_at || null,
+  generatedAt: snapshots["5.1"].cache?.fetched_at || null,
   defaults: {
     seqLen: 131072,
     gpuMemoryGB: 288,
@@ -167,14 +183,17 @@ const dataset: ModelsDataset = {
     numGpus: 72,
     memoryUtilization: 0.9,
   },
-  artificialAnalysis: {
-    source: aaCache?.source || AA_MODELS_URL,
-    attributionUrl: AA_ATTRIBUTION_URL,
-    fetchedAt: aaCache?.fetched_at || null,
-    modelCount: aaModels.length,
-    matchedModelCount,
-    promptOptions: aaCache?.prompt_options,
-  },
+  artificialAnalysisByVersion: Object.fromEntries(versions.map((version) => {
+    const { cache, aaModels, matchedModelCount } = snapshots[version];
+    return [version, {
+      source: cache?.source || AA_MODELS_URL,
+      attributionUrl: AA_ATTRIBUTION_URL,
+      fetchedAt: cache?.fetched_at || null,
+      modelCount: aaModels.length,
+      matchedModelCount,
+      promptOptions: cache?.prompt_options,
+    }];
+  })) as ModelsDataset["artificialAnalysisByVersion"],
   models,
 };
 
@@ -182,5 +201,5 @@ await Bun.$`mkdir -p dist/data`;
 await Bun.write(OUTPUT_PATH, `${JSON.stringify(dataset, null, 2)}\n`);
 
 console.log(
-  `Wrote ${models.length} models to ${OUTPUT_PATH} (${matchedModelCount}/${models.length} matched to Artificial Analysis)`,
+  `Wrote ${models.length} models to ${OUTPUT_PATH} (${versions.map((version) => `v${version}: ${snapshots[version].matchedModelCount} matched`).join(", ")})`,
 );
