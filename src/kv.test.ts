@@ -4,6 +4,27 @@ import { BYTES_PER_DTYPE, calculateKVCache, estimateAttentionParamsB, getCapacit
 import type { ModelArchitecture } from "./types";
 
 describe("KV cache math", () => {
+  test.each([
+    ["Qwen4-35B-A3B", 10880, 1491106832, 113646523896],
+    ["Tencent-Hy4-Flash", 24960, 1015480320, 440520833910],
+    ["Inkling-2-Mini", 98304, 2236481536, 19525870752],
+    ["Beam-1.0", 106496, 2461007872, 1002663700352],
+    ["Nemotron-3.5-Super-VL", 4096, 707100672, 248906833960],
+    ["Command-A+", 65536, 2348810240, 437500555744],
+    ["MiniCPM5-15B-A2.5B", 14336, 1879048192, 30005121920],
+    ["Ling-3.2-Air", 4032, 604463104, 129263339472],
+  ])("uses the curated KV and checkpoint sizes for %s", (name: string, bytesPerToken: number, kvBytes: number, weightBytes: number) => {
+    const model = manualModels.find((entry) => entry.name === name);
+    if (!model) throw new Error(`Missing model ${name}`);
+    const architecture = model.architecture as ModelArchitecture;
+    const result = calculateKVCache(architecture);
+    expect(result[result.nativeKvDtype]).toBe(bytesPerToken);
+    expect(getKVCacheAtSeqLen(result, 131072, result.nativeKvDtype)).toBe(kvBytes);
+    expect(getCapacity(architecture, result, {
+      seqLen: 131072, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 240, numGpus: 72, memoryUtilization: 0.9,
+    })?.weightBytesTotal).toBe(weightBytes);
+  });
+
   test("accounts for paged compressed, sliding, and fixed cache state independently", () => {
     const result = calculateKVCache({
       num_hidden_layers: 3,
@@ -428,6 +449,25 @@ describe("KV cache math", () => {
     expect(estimateAttentionParamsB(architecture)).toBe(
       2 * (1024 * 128 + 128 * 8 * 80 + 1024 * 80 + 64 * 8 * 128 + 1024 * 8 * 64) / 1e9,
     );
+  });
+
+  test("uses Hy4 Flash's wider sliding MLA projections for replicated weights", () => {
+    const architecture = manualModels.find(({ name }) => name === "Tencent-Hy4-Flash")!
+      .architecture as ModelArchitecture;
+    expect(estimateAttentionParamsB(architecture)).toBe(3.150839808);
+    expect(getCapacity(architecture, calculateKVCache(architecture), scenario)?.attentionWeightBytesPerGpu)
+      .toBe(6301679616);
+  });
+
+  test.each([
+    ["Qwen4-35B-A3B", 1.2002976, 2400595200],
+    ["Ling-3.2-Air", 2.429928928, 2429928928],
+  ])("counts replicated linear attention weights for %s", (name: string, paramsB: number, bytes: number) => {
+    const architecture = manualModels.find((model) => model.name === name)!
+      .architecture as ModelArchitecture;
+    expect(estimateAttentionParamsB(architecture)).toBe(paramsB);
+    expect(getCapacity(architecture, calculateKVCache(architecture), scenario)?.attentionWeightBytesPerGpu)
+      .toBe(bytes);
   });
 
   test("counts sessions in both tiers only when the G1 weights fit and KV storage is nonzero", () => {

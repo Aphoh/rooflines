@@ -65,6 +65,7 @@ export interface ModelArchitecture {
     include_fixed_raw_caches?: boolean;
   };
   nsa_index_bytes_per_layer?: number;
+  linear_attention_params_per_layer?: number;
   linear_state_per_layer?: number;
   linear_state_per_layer_bf16?: number;
   linear_state_per_layer_fp8?: number;

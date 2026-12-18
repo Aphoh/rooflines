@@ -14,6 +14,10 @@ const LABS = [
   { prefix: "Step-", lab: "StepFun", file: "stepfun.svg" },
   { prefix: "Qwen", lab: "Alibaba Qwen", file: "qwen.svg" },
   { prefix: "Muse-", lab: "Meta", file: "meta.svg" },
+  { prefix: "Beam-", lab: "Reflection", file: "reflection.webp" },
+  { prefix: "Nemotron-", lab: "NVIDIA", file: "nvidia.svg" },
+  { prefix: "Command-", lab: "Cohere", file: "cohere.svg" },
+  { prefix: "MiniCPM", lab: "OpenBMB", file: "openbmb.webp" },
 ];
 
 export const LAB_LOGO_URLS = LABS.map(({ file }) => `assets/labs/${file}`);

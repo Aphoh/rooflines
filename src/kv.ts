@@ -555,24 +555,25 @@ export function estimateAttentionParamsB(rawConfig: ModelArchitecture): number {
     Array<LayerType>(config.num_hidden_layers ?? 0).fill("full_attention");
 
   const params = layerTypes.reduce((total, layer) => {
+    if (layer === "linear_attention") return total + (config.linear_attention_params_per_layer ?? 0);
     if (layer !== "full_attention" && layer !== "sliding_attention") return total;
+    const sliding = layer === "sliding_attention";
+    const qHeads = (sliding ? config.swa_num_attention_heads : undefined) ?? heads;
     const qRank = config.q_lora_rank;
     if ((isDeepSeekV4(config) || config.model_type === "deepseek_v41_text") && qRank && config.o_lora_rank) {
-      return total + hidden * (qRank + headDim) + qRank * heads * headDim +
-        config.o_lora_rank * (heads * headDim + hidden * (config.o_groups ?? 1));
+      return total + hidden * (qRank + headDim) + qRank * qHeads * headDim +
+        config.o_lora_rank * (qHeads * headDim + hidden * (config.o_groups ?? 1));
     }
     if (isMLA(config)) {
       const ropeDim = config.qk_rope_head_dim ?? 64;
       const nopeDim = config.qk_nope_head_dim ?? headDim;
       const valueDim = config.v_head_dim ?? headDim;
       const kvRank = config.kv_lora_rank ?? 512;
-      const query = qRank ? hidden * qRank + qRank * heads * (nopeDim + ropeDim)
-        : hidden * heads * (nopeDim + ropeDim);
+      const query = qRank ? hidden * qRank + qRank * qHeads * (nopeDim + ropeDim)
+        : hidden * qHeads * (nopeDim + ropeDim);
       return total + query + hidden * (kvRank + ropeDim) +
-        kvRank * heads * (nopeDim + valueDim) + hidden * heads * valueDim;
+        kvRank * qHeads * (nopeDim + valueDim) + hidden * qHeads * valueDim;
     }
-    const sliding = layer === "sliding_attention";
-    const qHeads = (sliding ? config.swa_num_attention_heads : undefined) ?? heads;
     const kvHeads = (sliding ? config.swa_num_key_value_heads : config.num_global_key_value_heads) ??
       config.num_key_value_heads ?? qHeads;
     const kDim = (sliding ? config.swa_head_dim : config.global_head_dim) ?? headDim;
