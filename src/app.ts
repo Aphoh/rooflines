@@ -1,5 +1,6 @@
 import { escapeHtml, formatBytes, formatMetric, formatNumber } from "./format";
 import { readableLogTicks as selectLogTicks } from "./chart-utils";
+import { LAB_LOGO_URLS, modelLabel } from "./model-labels";
 import Chart from "chart.js/auto";
 import {
   calculateKVCache,
@@ -164,12 +165,33 @@ function heatColorInverse(value: number, min: number, max: number): string {
   return heatColor(1 / value, 1 / max, 1 / min);
 }
 
-const WHALE = "M1 5c3 0 4 1 5 3 2-3 5-4 8-4 4 0 6 2 6 5 0 4-4 6-9 6-4 0-7-2-8-5C1 9 0 7 1 5Z M17 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z";
-const whalePath = new Path2D(WHALE);
+const labLogos = new Map<string, HTMLImageElement>();
 
-function shortModelLabel(name: string): string {
-  if (name.startsWith("DeepSeek-")) return `🐋${name.slice("DeepSeek-".length).toLowerCase()}`;
-  return name.replace(/^Mistral-/, "M-").replace(/^MiniMax-/, "MM-");
+async function loadLabLogos(): Promise<void> {
+  await Promise.all(LAB_LOGO_URLS.map(async (url) => {
+    const image = new Image(96, 96);
+    image.src = url;
+    try {
+      await image.decode();
+      labLogos.set(url, image);
+    } catch {
+      // Keep the full model name if an asset is unavailable; never invent a logo.
+      console.warn(`Could not load lab logo: ${url}`);
+    }
+  }));
+}
+
+function pointLabel(name: string) {
+  const label = modelLabel(name);
+  const image = label.logoUrl ? labLogos.get(label.logoUrl) : undefined;
+  return { text: image ? label.text : name, image, lab: label.lab };
+}
+
+function drawLabLogo(ctx: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number, size: number): void {
+  const scale = size / Math.max(image.naturalWidth, image.naturalHeight);
+  const width = image.naturalWidth * scale;
+  const height = image.naturalHeight * scale;
+  ctx.drawImage(image, x + (size - width) / 2, y + (size - height) / 2, width, height);
 }
 
 function pointLabelPlugin(pluginId: string) {
@@ -185,11 +207,9 @@ function pointLabelPlugin(pluginId: string) {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       elements.forEach((element: { x: number; y: number }, index: number) => {
-        const label = shortModelLabel(chart.data.datasets[0].data[index].name);
-        const whale = label.startsWith("🐋");
-        const text = whale ? label.slice("🐋".length) : label;
-        const iconWidth = whale ? 14 : 0;
-        const width = ctx.measureText(text).width + iconWidth + 10, height = 17;
+        const { text, image } = pointLabel(chart.data.datasets[0].data[index].name);
+        const iconWidth = image ? 18 : 0;
+        const width = ctx.measureText(text).width + iconWidth + 10, height = 20;
         const candidates: typeof placed = [];
         for (const radius of [18, 30, 42, 56, 72, 90, 108, 126]) {
           for (let angle = 0; angle < 8; angle += 1) {
@@ -220,14 +240,7 @@ function pointLabelPlugin(pluginId: string) {
         ctx.stroke();
         ctx.fillStyle = "#fff";
         ctx.fillRect(box.x, box.y, width, height);
-        if (whale) {
-          ctx.save();
-          ctx.translate(box.x + 5, box.y + 3);
-          ctx.scale(0.6, 0.6);
-          ctx.fillStyle = "#347e9e";
-          ctx.fill(whalePath, "evenodd");
-          ctx.restore();
-        }
+        if (image) drawLabLogo(ctx, image, box.x + 5, box.y + 3, 14);
         ctx.fillStyle = "#394940";
         ctx.fillText(text, box.x + (width + iconWidth) / 2, box.y + height / 2);
       });
@@ -238,12 +251,10 @@ function pointLabelPlugin(pluginId: string) {
 
 function renderModelKey(id: string, models: ViewModel[]): void {
   getEl(id).innerHTML = models.map((model) => {
-    const label = shortModelLabel(model.name);
-    const name = label.startsWith("🐋")
-      ? `<svg width="13" height="10" viewBox="0 0 21 16" aria-hidden="true"><path fill="#347e9e" fill-rule="evenodd" d="${WHALE}"/></svg>${escapeHtml(label.slice("🐋".length))}`
-      : escapeHtml(label);
-    return `<li><strong style="color:${modelColor(model)}">${name}</strong>${
-      label === model.name ? "" : `<span>→ ${escapeHtml(model.name)}</span>`
+    const label = pointLabel(model.name);
+    const icon = label.image ? `<img src="${escapeHtml(label.image.src)}" width="14" height="14" alt="${escapeHtml(label.lab ?? "")} logo">` : "";
+    return `<li data-model-name="${escapeHtml(model.name)}"><strong style="color:${modelColor(model)}">${icon}${escapeHtml(label.text)}</strong>${
+      label.text === model.name ? "" : `<span>→ ${escapeHtml(model.name)}</span>`
     }</li>`;
   }).join("");
 }
@@ -260,9 +271,10 @@ function downloadChart(canvasId: string, filename: string, title: string): void 
   const titleHeight = 106;
   const keyId = canvasId === "benchmarkChart" ? "benchmark-model-key" :
     canvasId.startsWith("scatterChart") ? "size-model-key" : null;
-  const keyItems = keyId ? Array.from(getEl(keyId).querySelectorAll("li")).map((item) =>
-    Array.from(item.children).map((child) => child.textContent).join(" "),
-  ) : [];
+  const keyItems = keyId ? Array.from(getEl(keyId).querySelectorAll("li")).map((item) => {
+    const name = item.dataset.modelName ?? item.textContent ?? "";
+    return { name, image: pointLabel(name).image };
+  }) : [];
   const pixelRatio = canvas.width / canvas.clientWidth;
   const columns = canvas.clientWidth >= 700 ? 2 : 1;
   const rowHeight = 21 * pixelRatio;
@@ -298,16 +310,18 @@ function downloadChart(canvasId: string, filename: string, title: string): void 
   if (keyItems.length) {
     const keyTop = titleHeight + canvas.height + rowHeight;
     const columnWidth = canvas.width / columns;
-    const longest = Math.max(...keyItems.map((item) => item.length));
-    const fontSize = Math.min(12 * pixelRatio, (columnWidth - 32 * pixelRatio) / (longest * 0.6));
+    const longest = Math.max(...keyItems.map((item) => item.name.length));
+    const fontSize = Math.min(12 * pixelRatio, (columnWidth - 50 * pixelRatio) / (longest * 0.6));
     ctx.textAlign = "left";
     ctx.fillStyle = "#394940";
     ctx.font = `600 ${12 * pixelRatio}px -apple-system, BlinkMacSystemFont, sans-serif`;
     ctx.fillText("Model key", 16 * pixelRatio, keyTop);
     ctx.font = `${fontSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
     keyItems.forEach((item, index) => {
-      ctx.fillText(item, (index % columns) * columnWidth + 16 * pixelRatio,
-        keyTop + (Math.floor(index / columns) + 1) * rowHeight);
+      const x = (index % columns) * columnWidth + 16 * pixelRatio;
+      const y = keyTop + (Math.floor(index / columns) + 1) * rowHeight;
+      if (item.image) drawLabLogo(ctx, item.image, x, y - 11 * pixelRatio, 14 * pixelRatio);
+      ctx.fillText(item.name, x + (item.image ? 19 * pixelRatio : 0), y);
     });
   }
   ctx.fillStyle = "#999999";
@@ -874,6 +888,7 @@ async function main(): Promise<void> {
   try {
     bindClickHandlers();
     dataset = await loadDataset();
+    await loadLabLogos();
     resetScenario();
     viewModels = dataset.models.map((model) => ({
       ...model,
