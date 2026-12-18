@@ -451,6 +451,14 @@ describe("KV cache math", () => {
     );
   });
 
+  test("uses Hy4 Flash's wider sliding MLA projections for replicated weights", () => {
+    const architecture = manualModels.find(({ name }) => name === "Tencent-Hy4-Flash")!
+      .architecture as ModelArchitecture;
+    expect(estimateAttentionParamsB(architecture)).toBe(3.150839808);
+    expect(getCapacity(architecture, calculateKVCache(architecture), scenario)?.attentionWeightBytesPerGpu)
+      .toBe(6301679616);
+  });
+
   test("counts sessions in both tiers only when the G1 weights fit and KV storage is nonzero", () => {
     const architecture = { total_params_b: 0, num_hidden_layers: 1, num_attention_heads: 1, head_dim: 512 };
     const result = calculateKVCache(architecture);
