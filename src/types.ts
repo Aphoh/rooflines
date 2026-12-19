@@ -32,6 +32,7 @@ export interface ModelArchitecture {
   v_head_dim?: number;
   hidden_size?: number;
   attention_k_eq_v?: boolean;
+  attention_output_gate?: boolean;
   index_head_dim?: number;
   index_n_heads?: number;
   index_topk?: number;

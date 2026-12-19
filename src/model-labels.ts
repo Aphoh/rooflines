@@ -16,6 +16,7 @@ const LABS = [
   { prefix: "Muse-", lab: "Meta", file: "meta.svg" },
   { prefix: "Beam-", lab: "Reflection", file: "reflection.webp" },
   { prefix: "Nemotron-", lab: "NVIDIA", file: "nvidia.svg" },
+  { prefix: "K2-Horizon-", lab: "Institute of Foundation Models", file: "ifm.webp" },
   { prefix: "Command-", lab: "Cohere", file: "cohere.svg" },
   { prefix: "MiniCPM", lab: "OpenBMB", file: "openbmb.webp" },
 ];

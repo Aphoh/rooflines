@@ -34,4 +34,7 @@ The lab identifies itself with this square mark, not an invented initial badge.
 [Reflection](https://huggingface.co/reflection) and [OpenBMB](https://huggingface.co/openbmb)
 Hugging Face organization profiles.
 
+`ifm.webp` is the official square avatar from the
+[Institute of Foundation Models](https://huggingface.co/IFM) Hugging Face profile.
+
 Brand names and logos remain the property of their respective owners.

@@ -579,7 +579,8 @@ export function estimateAttentionParamsB(rawConfig: ModelArchitecture): number {
     const kDim = (sliding ? config.swa_head_dim : config.global_head_dim) ?? headDim;
     const vDim = (sliding ? config.swa_v_head_dim : undefined) ?? config.v_head_dim ?? kDim;
     const kvProjection = kvHeads * (kDim + (!sliding && config.attention_k_eq_v ? 0 : vDim));
-    return total + hidden * (qHeads * (kDim + vDim) + kvProjection);
+    const outputGate = config.attention_output_gate ? qHeads * vDim : 0;
+    return total + hidden * (qHeads * (kDim + vDim) + kvProjection + outputGate);
   }, 0);
   return params / 1e9;
 }
