@@ -10,6 +10,10 @@ describe("KV cache math", () => {
     ["Inkling-2-Mini", 98304, 2236481536, 19525870752],
     ["Beam-1.0", 106496, 2461007872, 1002663700352],
     ["Nemotron-3.5-Super-VL", 4096, 707100672, 248906833960],
+    ["Nemotron-Labs-Cascade-3-30B-A3B", 3072, 451735552, 63155886464],
+    ["Muse-Glimmer-1.5-30B", 43680, 572522496, 17401429896],
+    ["Muse-Glimmer-30B", 26624, 913309696, 59553253376],
+    ["K2-Horizon-375B-A23B", 124928, 16374562816, 758334318336],
     ["Command-A+", 65536, 2348810240, 437500555744],
     ["MiniCPM5-15B-A2.5B", 14336, 1879048192, 30005121920],
     ["Ling-3.2-Air", 4032, 604463104, 129263339472],
@@ -23,6 +27,12 @@ describe("KV cache math", () => {
     expect(getCapacity(architecture, result, {
       seqLen: 131072, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 240, numGpus: 72, memoryUtilization: 0.9,
     })?.weightBytesTotal).toBe(weightBytes);
+  });
+
+  test("includes Glimmer's text attention output gate in replicated weights", () => {
+    const model = manualModels.find((entry) => entry.name === "Muse-Glimmer-1.5-30B");
+    if (!model) throw new Error("Missing Muse Glimmer 1.5");
+    expect(estimateAttentionParamsB(model.architecture as ModelArchitecture)).toBe(4.4302336);
   });
 
   test("accounts for paged compressed, sliding, and fixed cache state independently", () => {
