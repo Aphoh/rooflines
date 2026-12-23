@@ -682,30 +682,33 @@
     }
   },
   {
-    "name": "GLM-5.3",
+    "name": "GLM-5.4",
     "aa": {
-      "id": "cd684ea4-b475-4269-b001-d469d06d8a7a",
-      "slug": "glm-5-3"
+      "id": "fb2872e1-cd16-4f4d-8ef1-fcd7682ec0b5",
+      "slug": "glm-5-4"
     },
-    "configSource": "https://huggingface.co/zai-org/GLM-5.3/blob/main/config.json",
+    "configSource": "https://huggingface.co/zai-org/GLM-5.4/blob/main/config.json",
     "architecture": {
-      "weight_dtype": "fp8",
-      "checkpoint_weight_bytes": 755617140416,
+      "weight_dtype": "mxfp8",
+      "checkpoint_weight_bytes": 780221386756,
+      "attention_params_b": 13.068542208,
+      "attention_weight_bytes": 13481132544,
       "q_lora_rank": 2048,
       "qk_nope_head_dim": 192,
       "architectures": [
-        "GlmMoeDsaForCausalLM"
+        "GlmLoopForConditionalGeneration"
       ],
-      "model_type": "glm_moe_dsa",
+      "model_type": "glm_loop_text",
       "num_hidden_layers": 78,
       "hidden_size": 6144,
       "num_attention_heads": 64,
       "num_key_value_heads": 64,
-      "head_dim": 192,
+      "head_dim": 256,
       "v_head_dim": 256,
       "kv_lora_rank": 512,
       "qk_rope_head_dim": 64,
       "max_position_embeddings": 1048576,
+      "sliding_window": 128,
       "index_head_dim": 128,
       "index_n_heads": 32,
       "index_topk": 2048,
@@ -714,19 +717,29 @@
           {
             "bytesPerState": {
               "bf16": 89856,
-              "fp8": 44928
+              "fp8": 44928,
+              "fp4": 39936
             }
           },
           {
             "bytesPerState": {
               "bf16": 2772,
-              "fp8": 2772
+              "fp8": 2772,
+              "fp4": 2772
             }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 32256,
+              "fp8": 16128,
+              "fp4": 14336
+            },
+            "window": 128
           }
         ]
       },
-      "total_params_b": 753,
-      "active_params_b": 40
+      "total_params_b": 754,
+      "active_params_b": 32
     }
   },
   {

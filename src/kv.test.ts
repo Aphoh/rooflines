@@ -35,6 +35,27 @@ describe("KV cache math", () => {
     expect(estimateAttentionParamsB(model.architecture as ModelArchitecture)).toBe(4.4302336);
   });
 
+  test("bounds the GLM-5.4 second-pass KV without replicating its shared weights twice", () => {
+    const model = manualModels.find((entry) => entry.name === "GLM-5.4");
+    if (!model) throw new Error("Missing GLM-5.4");
+    const architecture = model.architecture as ModelArchitecture;
+    const result = calculateKVCache(architecture);
+    expect(result.nativeKvDtype).toBe("fp8");
+    expect(result.fixedPerRequest).toBe(0);
+    expect(getKVCacheAtSeqLen(result, 0, "fp8")).toBe(0);
+    expect(getKVCacheAtSeqLen(result, 128, "fp8")).toBe(8_169_984);
+    expect(getKVCacheAtSeqLen(result, 129, "fp8")).toBe(8_217_684);
+    expect(getKVCacheAtSeqLen(result, 131_072, "bf16")).toBe(12_145_065_984);
+    expect(getKVCacheAtSeqLen(result, 131_072, "fp4")).toBe(5_599_657_984);
+    expect(estimateAttentionParamsB(architecture)).toBe(13.068542208);
+    const capacity = getCapacity(architecture, result, {
+      seqLen: 131_072, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 240, numGpus: 72, memoryUtilization: 0.9,
+    });
+    expect(capacity?.kvBytesPerRequestTotal).toBe(6_254_198_784);
+    expect(capacity?.weightBytesTotal).toBe(780_221_386_756);
+    expect(capacity?.attentionWeightBytesPerGpu).toBe(13_481_132_544);
+  });
+
   test("accounts for paged compressed, sliding, and fixed cache state independently", () => {
     const result = calculateKVCache({
       num_hidden_layers: 3,
