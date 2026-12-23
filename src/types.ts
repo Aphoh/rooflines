@@ -1,5 +1,5 @@
 export type KvDtype = "bf16" | "fp8" | "fp4";
-export type WeightDtype = "fp16" | "bf16" | "fp8" | "nvfp4" | "mxfp4";
+export type WeightDtype = "fp16" | "bf16" | "fp8" | "mxfp8" | "nvfp4" | "mxfp4";
 export type LayerType = "full_attention" | "sliding_attention" | "linear_attention" | "mlp";
 
 export interface LayerPattern {
@@ -91,6 +91,8 @@ export interface ModelArchitecture {
   active_params_b?: number;
   weight_dtype?: WeightDtype;
   attention_weight_dtype?: WeightDtype;
+  attention_params_b?: number;
+  attention_weight_bytes?: number;
   checkpoint_weight_bytes?: number;
   fixed_weight_storage?: { params_b: number; bytes: number };
   cache_profile?: CacheProfile;

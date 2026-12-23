@@ -9,7 +9,7 @@ import type {
 } from "./types";
 
 export const BYTES_PER_DTYPE: Record<KvDtype, number> = { bf16: 2, fp8: 1, fp4: 0.5 };
-export const WEIGHT_BYTES: Record<WeightDtype, number> = { fp16: 2, bf16: 2, fp8: 1, nvfp4: 0.56, mxfp4: 0.53 };
+export const WEIGHT_BYTES: Record<WeightDtype, number> = { fp16: 2, bf16: 2, fp8: 1, mxfp8: 33 / 32, nvfp4: 0.56, mxfp4: 0.53 };
 
 const MLA_ARCHITECTURES = new Set([
   "DeepseekV4ForCausalLM",
@@ -547,6 +547,7 @@ export function getKVCacheAtSeqLen(result: KvCacheResult, seqLen: number, dtype:
 
 export function estimateAttentionParamsB(rawConfig: ModelArchitecture): number {
   const config = expandLayerPattern(rawConfig);
+  if (config.attention_params_b !== undefined) return config.attention_params_b;
   const hidden = config.hidden_size;
   const heads = config.num_attention_heads;
   if (!hidden || !heads) return 0;
@@ -603,7 +604,7 @@ export function getCapacity(
   const weightBytesTotal =
     config.checkpoint_weight_bytes ??
     (quantizableParamsB * 1e9 * WEIGHT_BYTES[weightDtype] + (fixedWeights?.bytes ?? 0));
-  const attentionWeightBytes = Math.min(weightBytesTotal,
+  const attentionWeightBytes = Math.min(weightBytesTotal, config.attention_weight_bytes ??
     estimateAttentionParamsB(config) * 1e9 * WEIGHT_BYTES[config.attention_weight_dtype ?? weightDtype]);
   const attentionWeightBytesPerGpu = attentionWeightBytes;
   const weightBytesPerGpu =
