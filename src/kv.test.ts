@@ -40,18 +40,22 @@ describe("KV cache math", () => {
     if (!model) throw new Error("Missing GLM-5.4");
     const architecture = model.architecture as ModelArchitecture;
     const result = calculateKVCache(architecture);
-    expect(result.nativeKvDtype).toBe("fp8");
+    expect(result.nativeKvDtype).toBe("fp4");
     expect(result.fixedPerRequest).toBe(0);
     expect(getKVCacheAtSeqLen(result, 0, "fp8")).toBe(0);
     expect(getKVCacheAtSeqLen(result, 128, "fp8")).toBe(8_169_984);
     expect(getKVCacheAtSeqLen(result, 129, "fp8")).toBe(8_217_684);
+    expect(getKVCacheAtSeqLen(result, 0, "fp4")).toBe(0);
+    expect(getKVCacheAtSeqLen(result, 128, "fp4")).toBe(5_130_752);
+    expect(getKVCacheAtSeqLen(result, 129, "fp4")).toBe(5_160_980);
+    expect(getKVCacheAtSeqLen(result, 100_000, result.nativeKvDtype) / 100_000).toBe(30_240.61568);
     expect(getKVCacheAtSeqLen(result, 131_072, "bf16")).toBe(12_145_065_984);
-    expect(getKVCacheAtSeqLen(result, 131_072, "fp4")).toBe(5_599_657_984);
+    expect(getKVCacheAtSeqLen(result, 131_072, "fp4")).toBe(3_963_305_984);
     expect(estimateAttentionParamsB(architecture)).toBe(13.068542208);
     const capacity = getCapacity(architecture, result, {
       seqLen: 131_072, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 240, numGpus: 72, memoryUtilization: 0.9,
     });
-    expect(capacity?.kvBytesPerRequestTotal).toBe(6_254_198_784);
+    expect(capacity?.kvBytesPerRequestTotal).toBe(3_963_305_984);
     expect(capacity?.weightBytesTotal).toBe(780_221_386_756);
     expect(capacity?.attentionWeightBytesPerGpu).toBe(13_481_132_544);
   });

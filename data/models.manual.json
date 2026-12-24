@@ -690,6 +690,7 @@
     "configSource": "https://huggingface.co/zai-org/GLM-5.4/blob/main/config.json",
     "architecture": {
       "weight_dtype": "mxfp8",
+      "kv_dtype": "fp4",
       "checkpoint_weight_bytes": 780221386756,
       "attention_params_b": 13.068542208,
       "attention_weight_bytes": 13481132544,
@@ -718,7 +719,7 @@
             "bytesPerState": {
               "bf16": 89856,
               "fp8": 44928,
-              "fp4": 39936
+              "fp4": 27456
             }
           },
           {
@@ -732,7 +733,7 @@
             "bytesPerState": {
               "bf16": 32256,
               "fp8": 16128,
-              "fp4": 14336
+              "fp4": 9856
             },
             "window": 128
           }
