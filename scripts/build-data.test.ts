@@ -20,7 +20,7 @@ test("maps Free API benchmarks without borrowing performance from a different re
           id: "ling-1001",
           name: "Ling 3.1 Flash",
           slug: "ling-3-1-flash-1001",
-          performance_v3: { mean_output_tokens_per_second: 50, mean_time_to_first_token_seconds: 4.37 },
+          performance_v3: { mean_output_tokens_per_second: 50, mean_time_to_first_token_seconds: 4.37, mean_time_to_first_answer_token_seconds: 12.3 },
         },
         {
           id: "ling-1019",
@@ -37,7 +37,7 @@ test("maps Free API benchmarks without borrowing performance from a different re
           slug: "step-5-preview",
           artificial_analysis_intelligence_index_cost: null,
           pricing: { price_1m_input_tokens: 1, price_1m_output_tokens: 2.7 },
-          performance_v3: { mean_output_tokens_per_second: 110, mean_time_to_first_token_seconds: 5.39 },
+          performance_v3: { mean_output_tokens_per_second: 110, mean_time_to_first_token_seconds: 5.39, mean_time_to_first_answer_token_seconds: "24.8" },
         },
       ],
     }));
@@ -48,6 +48,7 @@ test("maps Free API benchmarks without borrowing performance from a different re
         id: "ling-1019", name: "Ling 3.1 Flash 1019", slug: "ling-3-1-flash",
         evaluations: { artificial_analysis_intelligence_index: 80 },
         artificial_analysis_intelligence_index_cost: { total_cost: 100 },
+        performance_v3: { mean_time_to_first_answer_token_seconds: 29.7 },
       }, {
         id: "legacy", name: "Legacy", slug: "legacy",
         evaluations: { artificial_analysis_intelligence_index: 90 },
@@ -64,6 +65,7 @@ test("maps Free API benchmarks without borrowing performance from a different re
     const [oldLing, oldStep] = dataset.models.map((model) => model.artificialAnalysisByVersion["5.0"]);
     expect(oldLing?.intelligenceIndex).toBe(80);
     expect(oldLing?.totalSuiteCostUsd).toBe(100);
+    expect(oldLing?.meanTimeToFirstAnswerTokenSeconds).toBe(29.7);
     expect(oldStep).toBeNull();
     const legacy = dataset.models[2];
     expect(legacy.artificialAnalysisByVersion["5.1"]).toBeNull();
@@ -79,9 +81,11 @@ test("maps Free API benchmarks without borrowing performance from a different re
     expect(ling?.priceBlendedUsdPer1MTokens).toBeCloseTo(0.45);
     expect(ling?.meanOutputTokensPerSecond).toBeUndefined();
     expect(ling?.meanTimeToFirstTokenSeconds).toBeUndefined();
+    expect(ling?.meanTimeToFirstAnswerTokenSeconds).toBeUndefined();
     expect(step?.priceBlendedUsdPer1MTokens).toBeCloseTo(1.425);
     expect(step?.meanOutputTokensPerSecond).toBe(110);
     expect(step?.meanTimeToFirstTokenSeconds).toBe(5.39);
+    expect(step?.meanTimeToFirstAnswerTokenSeconds).toBeUndefined();
   } finally {
     await Bun.$`rm -r ${cwd}`;
   }

@@ -28,6 +28,7 @@ interface RawArtificialAnalysisModel {
   performance_v3?: {
     mean_output_tokens_per_second?: unknown;
     mean_time_to_first_token_seconds?: unknown;
+    mean_time_to_first_answer_token_seconds?: unknown;
   } | null;
 }
 
@@ -93,6 +94,7 @@ function normalizeArtificialAnalysisModel(
     priceOutputUsdPer1MTokens: outputPrice,
     meanOutputTokensPerSecond: num(raw.performance_v3?.mean_output_tokens_per_second),
     meanTimeToFirstTokenSeconds: num(raw.performance_v3?.mean_time_to_first_token_seconds),
+    meanTimeToFirstAnswerTokenSeconds: num(raw.performance_v3?.mean_time_to_first_answer_token_seconds),
   };
 }
 
