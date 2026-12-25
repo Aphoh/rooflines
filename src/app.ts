@@ -30,7 +30,7 @@ Chart.defaults.plugins.tooltip.backgroundColor = "#202e2b";
 Chart.defaults.plugins.tooltip.padding = 12;
 Chart.defaults.plugins.tooltip.cornerRadius = 6;
 
-const CHART_VIEWS = ["benchmark", "footprint", "cost"] as const;
+const CHART_VIEWS = ["benchmark", "footprint", "cost", "time"] as const;
 type ChartView = typeof CHART_VIEWS[number];
 let activeView: ChartView = CHART_VIEWS[0];
 let showPointLabels = true;
@@ -52,6 +52,7 @@ let dataset: ModelsDataset | null = null;
 let viewModels: ViewModel[] = [];
 let barChart: any = null;
 let costChart: Chart | null = null;
+let timeChart: Chart | null = null;
 let benchmarkChart: any = null;
 let kvSortState = { col: HEATMAP_SEQ_LENS.length - 1, asc: true };
 let batchSortState = { col: HEATMAP_SEQ_LENS.length - 1, asc: false };
@@ -273,14 +274,15 @@ const compactTick = (value: string | number) =>
   new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Number(value));
 
 function downloadChart(canvasId: string, filename: string, title: string): void {
-  if (canvasId === "benchmarkChart" || canvasId === "costChart") {
+  if (canvasId === "benchmarkChart" || canvasId === "costChart" || canvasId === "timeChart") {
     title += ` · AA v${benchmarkVersion}`;
     filename += `-v${benchmarkVersion}`;
   }
   const canvas = getEl<HTMLCanvasElement>(canvasId);
   const titleHeight = 106;
   const keyId = canvasId === "benchmarkChart" ? "benchmark-model-key" :
-    canvasId.startsWith("costChart") ? "cost-model-key" : null;
+    canvasId.startsWith("costChart") ? "cost-model-key" :
+    canvasId === "timeChart" ? "time-model-key" : null;
   const chart = Chart.getChart(canvas);
   const plottedNames = new Set(chart?.data.datasets[0].data.map((point: any) => point.name));
   const keyItems = keyId ? Array.from(getEl(keyId).querySelectorAll("li")).map((item) => {
@@ -309,6 +311,7 @@ function downloadChart(canvasId: string, filename: string, title: string): void 
   const caption = canvasId === "benchmarkChart"
     ? `${scenario.numGpus} GPUs · ${scenario.gpuMemoryGB} GB G1 + ${scenario.cpuMemoryGBPerGpu} GB G2 per GPU · DP ${scenario.attentionDpSize} · ${scenario.seqLen.toLocaleString()} context`
     : canvasId === "costChart" ? "AA Intelligence Index suite cost (USD) · lower cost and higher intelligence are better"
+    : canvasId === "timeChart" ? "AA mean time to first answer token (s) · lower time and higher intelligence are better"
     : `FP8 or native FP4 KV · ${BYTES_PER_TOKEN_REFERENCE_SEQ_LEN.toLocaleString()}-token reference context`;
   ctx.fillText(caption, exportCanvas.width / 2, 76, exportCanvas.width - 24);
   const previousLabels = showPointLabels;
@@ -381,6 +384,7 @@ function render(): void {
   });
   getEl("benchmarkChart").setAttribute("aria-label", `Artificial Analysis Intelligence Index v${benchmarkVersion} versus maximum sessions stored in G1/G2. Values are in the model details table.`);
   getEl("costChart").setAttribute("aria-label", `Artificial Analysis Intelligence Index v${benchmarkVersion} versus v${benchmarkVersion} benchmark suite cost in USD, with Pareto frontier. Values are in the model details table.`);
+  getEl("timeChart").setAttribute("aria-label", `Artificial Analysis Intelligence Index v${benchmarkVersion} versus v${benchmarkVersion} mean time to first answer token in seconds, with Pareto frontier. Values are in the model details table.`);
   updateScenarioLabels();
   const modelData = filteredModels().sort((a, b) =>
     effectiveBytesPerToken(a, BYTES_PER_TOKEN_REFERENCE_SEQ_LEN) -
@@ -400,6 +404,7 @@ function render(): void {
     if (activeView === "footprint") renderBarChart(modelData);
     if (activeView === "benchmark") renderBenchmarkChart(modelData);
     if (activeView === "cost") renderCostChart(modelData);
+    if (activeView === "time") renderTimeChart(modelData);
   }
   renderKVHeatmap(modelData);
   renderBatchHeatmap(modelData);
@@ -575,6 +580,92 @@ function renderCostChart(modelData: ViewModel[]): void {
       },
       plugins: [pointLabelPlugin("cost-model-labels")],
     });
+}
+
+function renderTimeChart(modelData: ViewModel[]): void {
+  timeChart?.destroy();
+  timeChart = null;
+  const points = modelData.flatMap((model) => {
+    const aa = benchmarkFor(model);
+    const x = aa?.meanTimeToFirstAnswerTokenSeconds;
+    const y = aa?.intelligenceIndex;
+    if (x === undefined || y === undefined || !Number.isFinite(x) || x < 0 ||
+      !Number.isFinite(y) || y < 0) return [];
+    return [{ x, y, name: model.name, model }];
+  });
+  const frontier = costIntelligenceFrontier(points);
+  const frontierPoints = new Set(frontier);
+  const missingCount = modelData.length - points.length;
+  getEl("time-status").textContent = `AA v${benchmarkVersion} · ${points.length} of ${modelData.length} filtered models plotted · ${frontier.length} on the Pareto frontier.` +
+    (missingCount ? ` ${missingCount} without a valid time to first answer or Intelligence Index omitted; values are not estimated.` : "");
+  const empty = points.length === 0;
+  getEl("timeChart-wrap").hidden = empty;
+  getEl("timeChart-empty").hidden = !empty;
+  getEl("timeChart-empty").textContent = `No models with both v${benchmarkVersion} time to first answer and Intelligence Index are available. Missing values are not borrowed from other versions. Try clearing your filters.`;
+  document.querySelector<HTMLButtonElement>('[data-download-canvas="timeChart"]')!.disabled = empty;
+  renderModelKey("time-model-key", points.map((point) => point.model));
+  if (empty) return;
+  const ctx = getEl<HTMLCanvasElement>("timeChart").getContext("2d");
+  if (!ctx) return;
+  timeChart = new Chart(ctx, {
+    type: "scatter",
+    data: {
+      datasets: [
+        {
+          label: "Models", data: points,
+          backgroundColor: points.map((point) => modelColor(point.model)),
+          pointRadius: points.map((point) => frontierPoints.has(point) ? 7 : 5),
+          pointHoverRadius: 9, pointHitRadius: 12,
+          pointBorderColor: points.map((point) => frontierPoints.has(point) ? "#202e2b" : "#fff"),
+          pointBorderWidth: 1.5,
+        },
+        {
+          label: "Pareto frontier", data: frontier, showLine: true, fill: false,
+          borderColor: "#267260", borderDash: [6, 4], borderWidth: 2,
+          pointRadius: 0, pointHitRadius: 0, pointHoverRadius: 0,
+        },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      layout: { padding: { top: 16, right: 16 } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          mode: "nearest", axis: "xy", intersect: true,
+          filter: (item, index, items) => item.datasetIndex === 0 &&
+            index === items.findIndex((candidate) => candidate.datasetIndex === 0),
+          callbacks: {
+            label: (context) => {
+              const point = context.raw as typeof points[number];
+              const aa = benchmarkFor(point.model);
+              const ttft = aa?.meanTimeToFirstTokenSeconds;
+              const speed = aa?.meanOutputTokensPerSecond;
+              return [
+                point.name,
+                `AA v${benchmarkVersion} time to first answer: ${formatMetric(point.x, " s")}`,
+                ...(ttft !== undefined && ttft >= 0 ? [`TTFT: ${formatMetric(ttft, " s")}`] : []),
+                ...(speed !== undefined && speed > 0 ? [`Output speed: ${formatMetric(speed, " tok/s")}`] : []),
+                `Intelligence Index v${benchmarkVersion}: ${formatMetric(point.y)}`,
+                frontierPoints.has(point) ? "Pareto frontier" : "Dominated in this comparison",
+              ];
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          beginAtZero: true, title: { display: true, text: `v${benchmarkVersion} time to first answer (s) ←` },
+          ticks: { maxTicksLimit: 5, minRotation: 0, maxRotation: 0, callback: (value) => `${compactTick(value)}s` },
+        },
+        y: {
+          title: { display: true, text: `Intelligence Index v${benchmarkVersion} ↑` },
+          ticks: { maxTicksLimit: 6, precision: 0 },
+        },
+      },
+    },
+    plugins: [pointLabelPlugin("time-model-labels")],
+  });
 }
 
 function renderBenchmarkChart(modelData: ViewModel[]): void {
@@ -822,6 +913,7 @@ function renderTable(modelData: ViewModel[]): void {
         <td>${formatMetric(aa?.intelligenceIndex)}</td>
         <td>${formatMetric(aa?.meanOutputTokensPerSecond && aa.meanOutputTokensPerSecond > 0 ? aa.meanOutputTokensPerSecond : undefined)}</td>
         <td>${formatMetric(aa?.meanTimeToFirstTokenSeconds)}</td>
+        <td>${formatMetric(aa?.meanTimeToFirstAnswerTokenSeconds)}</td>
         <td>${formatMetric(aa?.priceBlendedUsdPer1MTokens)}</td>
         <td>${formatMetric(model.architecture.active_params_b)}</td>
         <td>${formatMetric(model.architecture.total_params_b)}</td>

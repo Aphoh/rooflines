@@ -129,6 +129,7 @@ export interface ArtificialAnalysisBenchmark {
   priceOutputUsdPer1MTokens?: number;
   meanOutputTokensPerSecond?: number;
   meanTimeToFirstTokenSeconds?: number;
+  meanTimeToFirstAnswerTokenSeconds?: number;
 }
 
 export type BenchmarkVersion = "5.1" | "5.0";
