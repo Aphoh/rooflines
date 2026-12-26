@@ -17,6 +17,7 @@ describe("KV cache math", () => {
     ["Command-A+", 65536, 2348810240, 437500555744],
     ["MiniCPM5-15B-A2.5B", 14336, 1879048192, 30005121920],
     ["Ling-3.2-Air", 4032, 604463104, 129263339472],
+    ["Ling-3.3-Flash", 5481, 991954944, 566654500960],
   ])("uses the curated KV and checkpoint sizes for %s", (name: string, bytesPerToken: number, kvBytes: number, weightBytes: number) => {
     const model = manualModels.find((entry) => entry.name === name);
     if (!model) throw new Error(`Missing model ${name}`);
@@ -33,6 +34,18 @@ describe("KV cache math", () => {
     const model = manualModels.find((entry) => entry.name === "Muse-Glimmer-1.5-30B");
     if (!model) throw new Error("Missing Muse Glimmer 1.5");
     expect(estimateAttentionParamsB(model.architecture as ModelArchitecture)).toBe(4.4302336);
+  });
+
+  test.each([
+    ["Ling-3.3-Flash", 13_574_279_808],
+    ["Ling-3.2-Flash", 13_434_058_624],
+  ])("replicates the checkpoint's KDA and full attention weights for %s", (name: string, bytes: number) => {
+    const model = manualModels.find((entry) => entry.name === name);
+    if (!model) throw new Error(`Missing ${name}`);
+    const architecture = model.architecture as ModelArchitecture;
+    expect(getCapacity(architecture, calculateKVCache(architecture), {
+      seqLen: 131072, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 240, numGpus: 72, memoryUtilization: 0.9,
+    })?.attentionWeightBytesPerGpu).toBe(bytes);
   });
 
   test("bounds the GLM-5.4 second-pass KV without replicating its shared weights twice", () => {
