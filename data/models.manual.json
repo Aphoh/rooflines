@@ -519,6 +519,74 @@
     }
   },
   {
+    "name": "Ling-3.3-Flash",
+    "aa": {
+      "id": "883e83b3-b4f0-4045-9f0b-5a98405cb38e",
+      "slug": "ling-3-3-flash"
+    },
+    "configSource": "https://huggingface.co/inclusionAI/Ling-3.3-flash/blob/main/config.json",
+    "architecture": {
+      "weight_dtype": "fp8",
+      "checkpoint_weight_bytes": 566654500960,
+      "attention_params_b": 13.401649728,
+      "attention_weight_bytes": 13574279808,
+      "q_lora_rank": 1536,
+      "qk_nope_head_dim": 128,
+      "model_type": "bailing_hybrid",
+      "num_hidden_layers": 72,
+      "hidden_size": 4096,
+      "num_attention_heads": 64,
+      "num_key_value_heads": 64,
+      "head_dim": 128,
+      "v_head_dim": 128,
+      "kv_lora_rank": 512,
+      "qk_rope_head_dim": 64,
+      "max_position_embeddings": 1048576,
+      "index_head_dim": 128,
+      "index_n_heads": 32,
+      "index_topk": 2048,
+      "architectures": [
+        "BailingMoeV3VLForConditionalGeneration"
+      ],
+      "layer_pattern": {
+        "sequence": [
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "linear_attention",
+          "full_attention"
+        ],
+        "repeat": 9
+      },
+      "cache_profile": {
+        "segments": [
+          {
+            "bytesPerState": {
+              "bf16": 10368,
+              "fp8": 5184
+            }
+          },
+          {
+            "bytesPerState": {
+              "bf16": 1188,
+              "fp8": 1188
+            },
+            "tokensPerState": 4
+          }
+        ],
+        "fixedBytes": {
+          "bf16": 273549312,
+          "fp8": 273549312
+        }
+      },
+      "total_params_b": 560,
+      "active_params_b": 25
+    }
+  },
+  {
     "name": "Ling-3.2-Flash",
     "aa": {
       "id": "7658b3fe-bf11-42c1-a82b-05166eae1755",
@@ -528,6 +596,8 @@
     "architecture": {
       "weight_dtype": "fp8",
       "checkpoint_weight_bytes": 574656388192,
+      "attention_params_b": 13.404135232,
+      "attention_weight_bytes": 13434058624,
       "q_lora_rank": 1536,
       "qk_nope_head_dim": 128,
       "model_type": "bailing_hybrid",
