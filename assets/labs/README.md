@@ -37,4 +37,7 @@ Hugging Face organization profiles.
 `ifm.webp` is the official square avatar from the
 [Institute of Foundation Models](https://huggingface.co/IFM) Hugging Face profile.
 
+`xingchen.webp` is the official avatar from the
+[XingChen-AGI](https://huggingface.co/XingChen-AGI) Hugging Face profile.
+
 Brand names and logos remain the property of their respective owners.

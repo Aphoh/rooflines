@@ -7,6 +7,7 @@ const LABS = [
   { prefix: "Amazon-", lab: "Amazon", file: "amazon.svg", compact: true },
   { prefix: "Tencent-", lab: "Tencent", file: "tencent.svg", compact: true },
   { prefix: "Ling-", lab: "inclusionAI", file: "ling.svg" },
+  { prefix: "Xing4.", lab: "XingChen-AGI", file: "xingchen.webp" },
   { prefix: "GLM-", lab: "Z.ai", file: "zai.svg" },
   { prefix: "ERNIE-", lab: "Baidu", file: "baidu.svg" },
   { prefix: "Inkling-", lab: "Thinking Machines Lab", file: "thinkingmachines.png" },
