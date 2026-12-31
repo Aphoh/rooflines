@@ -6,13 +6,12 @@ import type { ModelArchitecture } from "./types";
 describe("KV cache math", () => {
   test.each([
     ["Qwen4-35B-A3B", 10880, 1491106832, 113646523896],
-    ["Tencent-Hy4-Flash", 24960, 1015480320, 440520833910],
+    ["Tencent-Hy4.1-Flash", 24960, 1015529472, 440533691524],
     ["Inkling-2-Mini", 98304, 2236481536, 19525870752],
     ["Beam-1.0", 106496, 2461007872, 1002663700352],
     ["Nemotron-3.5-Super-VL", 4096, 707100672, 248906833960],
     ["Nemotron-Labs-Cascade-3-30B-A3B", 3072, 451735552, 63155886464],
     ["Muse-Glimmer-1.5-30B", 43680, 572522496, 17401429896],
-    ["Muse-Glimmer-30B", 26624, 913309696, 59553253376],
     ["K2-Horizon-375B-A23B", 124928, 16374562816, 758334318336],
     ["Command-A+", 65536, 2348810240, 437500555744],
     ["MiniCPM5-15B-A2.5B", 14336, 1879048192, 30005121920],
@@ -38,7 +37,6 @@ describe("KV cache math", () => {
 
   test.each([
     ["Ling-3.3-Flash", 13_574_279_808],
-    ["Ling-3.2-Flash", 13_434_058_624],
   ])("replicates the checkpoint's KDA and full attention weights for %s", (name: string, bytes: number) => {
     const model = manualModels.find((entry) => entry.name === name);
     if (!model) throw new Error(`Missing ${name}`);
@@ -104,6 +102,28 @@ describe("KV cache math", () => {
 
     expect(result.bf16).toBe(70272);
     expect(result.fp8).toBe(35136);
+  });
+
+  test("counts Xing4.1 Flash's MLA cache and 12 shared-index owners", () => {
+    const model = manualModels.find(({ name }) => name === "Xing4.1-Flash");
+    if (!model) throw new Error("Missing Xing4.1-Flash");
+    const architecture = model.architecture as ModelArchitecture;
+    const result = calculateKVCache(architecture);
+    expect(result.useMLA).toBe(true);
+    expect(result.nativeKvDtype).toBe("fp8");
+    expect(result.numLayers).toBe(45);
+    expect(result.maxCtx).toBe(1_048_576);
+    expect(result.bf16).toBe(45 * 1152 + 12 * 132);
+    expect(result.fp8).toBe(45 * 656 + 12 * 132);
+    expect(getKVCacheAtSeqLen(result, 0, result.nativeKvDtype)).toBe(0);
+    expect(getKVCacheAtSeqLen(result, result.maxCtx, result.nativeKvDtype)).toBe(32_614_907_904);
+    expect(estimateAttentionParamsB(architecture)).toBe(6.02337792);
+    const capacity = getCapacity(architecture, result, {
+      seqLen: 131072, gpuMemoryGB: 288, cpuMemoryGBPerGpu: 240, numGpus: 72, memoryUtilization: 0.9,
+    });
+    expect(capacity?.weightBytesTotal).toBe(572_303_876_096);
+    expect(capacity?.attentionWeightBytesPerGpu).toBe(12_046_755_840);
+    expect(capacity?.kvBytesPerRequestTotal).toBe(4_076_863_488);
   });
 
   test("calculates DeepSeek V4 Pro compressed cache and fixed raw cache bytes", () => {
@@ -499,8 +519,8 @@ describe("KV cache math", () => {
     );
   });
 
-  test("uses Hy4 Flash's wider sliding MLA projections for replicated weights", () => {
-    const architecture = manualModels.find(({ name }) => name === "Tencent-Hy4-Flash")!
+  test("uses Hy4.1 Flash's wider sliding MLA projections for replicated weights", () => {
+    const architecture = manualModels.find(({ name }) => name === "Tencent-Hy4.1-Flash")!
       .architecture as ModelArchitecture;
     expect(estimateAttentionParamsB(architecture)).toBe(3.150839808);
     expect(getCapacity(architecture, calculateKVCache(architecture), scenario)?.attentionWeightBytesPerGpu)
